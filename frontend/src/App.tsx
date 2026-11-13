@@ -1,17 +1,40 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
+import { CinematicLoader } from "./components/CinematicLoader";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
-import { DashboardPage } from "./pages/DashboardPage";
-import { LiveMonitorPage } from "./pages/LiveMonitorPage";
-import { ForensicLabPage } from "./pages/ForensicLabPage";
-import { FraudMatrixPage } from "./pages/FraudMatrixPage";
-import { HistoryPage } from "./pages/HistoryPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { CaptureSource, fetchCaptureSources } from "./services/api";
 
+// Lazy-loaded routes for optimal startup performance and code splitting
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
+const DashboardPage = lazy(() =>
+  import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
+);
+const LiveMonitorPage = lazy(() =>
+  import("./pages/LiveMonitorPage").then((m) => ({ default: m.LiveMonitorPage }))
+);
+const ForensicLabPage = lazy(() =>
+  import("./pages/ForensicLabPage").then((m) => ({ default: m.ForensicLabPage }))
+);
+const FraudMatrixPage = lazy(() =>
+  import("./pages/FraudMatrixPage").then((m) => ({ default: m.FraudMatrixPage }))
+);
+const HistoryPage = lazy(() =>
+  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
+
 export const App: React.FC = () => {
+  const [hasCalibrated, setHasCalibrated] = useState<boolean>(() => {
+    // Check session storage to avoid repeating the initial splash within the same session
+    return sessionStorage.getItem("trustwire_calibrated") === "true";
+  });
+
   const {
     status,
     alerts,
@@ -41,8 +64,18 @@ export const App: React.FC = () => {
     loadSources();
   }, [isConnected]);
 
+  const handleCalibrationComplete = () => {
+    sessionStorage.setItem("trustwire_calibrated", "true");
+    setHasCalibrated(true);
+  };
+
   return (
     <BrowserRouter>
+      {/* Cinematic Startup Calibration Screen */}
+      {!hasCalibrated && (
+        <CinematicLoader onComplete={handleCalibrationComplete} />
+      )}
+
       <div className="min-h-screen bg-ink text-slate-100 flex flex-col relative selection:bg-cyan-500 selection:text-black">
         {/* Global Navbar */}
         <Navbar
@@ -61,68 +94,104 @@ export const App: React.FC = () => {
           soundEnabled={!Boolean(status?.alerts_mute)}
         />
 
-        {/* Main Content Area */}
+        {/* Main Content Area with Suspense boundary */}
         <main
           role="main"
           className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"
         >
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <DashboardPage
-                  status={status}
-                  alerts={alerts}
-                  sources={sources}
-                  isConnected={isConnected}
-                  onRefresh={() => {
-                    refreshStatus();
-                    loadSources();
-                  }}
-                />
-              }
-            />
-            <Route
-              path="/monitor"
-              element={
-                <LiveMonitorPage
-                  status={status}
-                  alerts={alerts}
-                  transcripts={transcripts}
-                  videoFusion={videoFusion}
-                  audioFusion={audioFusion}
-                  onRefresh={() => {
-                    refreshStatus();
-                    loadSources();
-                  }}
-                />
-              }
-            />
-            <Route path="/analyze" element={<ForensicLabPage />} />
-            <Route path="/fraud-intel" element={<FraudMatrixPage />} />
-            <Route
-              path="/history"
-              element={
-                <HistoryPage
-                  alerts={alerts}
-                  onRefresh={refreshStatus}
-                />
-              }
-            />
-            <Route
-              path="/settings"
-              element={
-                <SettingsPage
-                  status={status}
-                  onRefresh={refreshStatus}
-                />
-              }
-            />
-            {/* Backward-compatibility redirects */}
-            <Route path="/privacy" element={<Navigate to="/settings" replace />} />
-            <Route path="/models" element={<Navigate to="/settings" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense
+            fallback={
+              <div className="flex flex-col items-center justify-center min-h-[50vh] text-slate-400 font-mono text-xs gap-3">
+                <div className="w-8 h-8 rounded-full border-2 border-cyan-500/20 border-t-cyan-400 animate-spin" />
+                <span>Loading forensic modules...</span>
+              </div>
+            }
+          >
+            <Routes>
+              {/* Primary 3D Interactive Landing Page */}
+              <Route
+                path="/"
+                element={
+                  <LandingPage
+                    status={status}
+                    alerts={alerts}
+                    isConnected={isConnected}
+                    onEnterApp={() => {
+                      // seamless transition
+                    }}
+                  />
+                }
+              />
+
+              {/* Security Command Dashboard */}
+              <Route
+                path="/dashboard"
+                element={
+                  <DashboardPage
+                    status={status}
+                    alerts={alerts}
+                    sources={sources}
+                    isConnected={isConnected}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
+                  />
+                }
+              />
+
+              {/* Live Optical & Acoustic Sentinel HUD */}
+              <Route
+                path="/monitor"
+                element={
+                  <LiveMonitorPage
+                    status={status}
+                    alerts={alerts}
+                    transcripts={transcripts}
+                    videoFusion={videoFusion}
+                    audioFusion={audioFusion}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
+                  />
+                }
+              />
+
+              {/* Forensic Media Inspection Lab */}
+              <Route path="/analyze" element={<ForensicLabPage />} />
+
+              {/* Compounding Financial Fraud & Social Engineering Matrix */}
+              <Route path="/fraud-intel" element={<FraudMatrixPage />} />
+
+              {/* Immutable Incident History Log */}
+              <Route
+                path="/history"
+                element={
+                  <HistoryPage
+                    alerts={alerts}
+                    onRefresh={refreshStatus}
+                  />
+                }
+              />
+
+              {/* Local Privacy & Model Governance */}
+              <Route
+                path="/settings"
+                element={
+                  <SettingsPage
+                    status={status}
+                    onRefresh={refreshStatus}
+                  />
+                }
+              />
+
+              {/* Backward-compatibility redirects */}
+              <Route path="/privacy" element={<Navigate to="/settings" replace />} />
+              <Route path="/models" element={<Navigate to="/settings" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </main>
 
         {/* Status Bar Footer */}

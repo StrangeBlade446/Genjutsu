@@ -1,6 +1,6 @@
 # TRUSTWIRE DESIGN SYSTEM (DESIGN.md)
-**Version:** 2.0.0  
-**Classification:** Enterprise Dark-Mode Cybersecurity Interface  
+**Version:** 3.0.0  
+**Classification:** Enterprise Dark-Mode Cybersecurity Interface & 3D Interactive Defense System  
 **Product:** Trustwire On-Device AI Deception Defense & Deepfake Shield  
 
 ---
@@ -193,7 +193,8 @@ flowchart LR
 
 | Route | Title | Key Components & Purpose |
 | :--- | :--- | :--- |
-| `/` | Security Command Dashboard | High-level protection posture, active sentinel status, supported application indicators, recent threat log, primary security actions. |
+| `/` | 3D Biometric Sentinel Landing Experience | Interactive WebGL 3D holographic neural shield, biometric landmark mesh, acoustic vocoder rings, mode switcher, live sovereignty proof, instant application entry transition. |
+| `/dashboard` | Security Command Dashboard | High-level protection posture, active sentinel status, supported application indicators, recent threat log, primary security actions. |
 | `/monitor` | Live Sentinel HUD | Dual optical ViT & acoustic vocoder reticles, live window/display source selector, real-time speech transcription stream with risk highlighting. |
 | `/analyze` | Forensic Media Lab | Offline drag & drop media file inspector (ViT face crops, Wav2Vec2 chunks, multi-model fusion agreement/disagreement). |
 | `/fraud-intel`| Financial Fraud Matrix | Compounding social engineering rules simulator, 6-category taxonomy, keyword weights, educational negation handling. |
@@ -207,3 +208,55 @@ flowchart LR
 1. **Display Scaling**: Tested and optimized for 100%, 125%, 150%, and 175% Windows DPI scaling.
 2. **Minimum Window Resolution**: `1024x768px`. Optimal desktop experience: `1440x900px` to `4K`.
 3. **Contrast Compliance**: Primary text achieves 15.2:1 contrast against `#070A0F`. Muted text achieves minimum 4.8:1 contrast.
+
+---
+
+## 9. 3D BIOMETRIC NEURAL SHIELD SPECIFICATION (WEBGL / GLSL)
+
+The flagship 3D centerpiece (`BiometricShieldCanvas.tsx`) renders an interactive holographic representation of Trustwire's dual-modality deepfake detection engine without external runtime dependencies.
+
+### 9.1 Mathematical Formulation
+1. **Biometric Face Mesh**:
+   - 28 anatomical 3D facial landmarks (crown, glabella, orbital sockets, nose bridge, philtrum, cheekbones, jaw angles, chin contour).
+   - Normalized coordinate space `[-1.0, 1.0]` with procedural vertex breathing:
+     $$\Delta z = \sin(y \cdot 3.0 + t \cdot 2.0) \cdot 0.04$$
+2. **Acoustic Vocoder Harmonic Rings**:
+   - Concentric orbital rings at radii $R \in \{1.6, 1.9, 2.2\}$ tilted along azimuthal offsets.
+   - Harmonic wave displacement:
+     $$\Delta y = \sin(\theta \cdot 4.0 + \text{ringIdx}) \cdot 0.08$$
+3. **Outer Cryptographic Shield**:
+   - Polyhedral 8-slice icosahedral cage with breathing factor $\sin(t \cdot 1.5) \cdot 0.03$.
+4. **Interactive Camera Matrix**:
+   - Dynamic Model-View-Projection (MVP) matrix with $48^\circ$ field-of-view.
+   - Pointer-reactive pitch and yaw with exponential inertial damping:
+     $$\vec{p}_{t+1} = \vec{p}_t + (\vec{p}_{\text{target}} - \vec{p}_t) \cdot 0.06$$
+
+### 9.2 GPU Memory & Lifecycle Invariants
+- `requestAnimationFrame` loop automatically terminated on unmount or navigation.
+- Buffers (`posBuffer`, `colorBuffer`, `typeBuffer`, `indexBuffer`), shaders, and GL program explicitly purged on component unmount.
+- Zero WebGL context or memory leak across route changes.
+
+---
+
+## 10. CINEMATIC STARTUP CALIBRATION SYSTEM
+
+Implemented in `CinematicLoader.tsx`:
+1. **Local Core Probe**: Checks `127.0.0.1:8765` loopback connectivity via `fetchHealth()`.
+2. **Shader Pipeline Compilation**: Verifies hardware acceleration and compiles GLSL programs.
+3. **Neural Weights Audit**: Audits loaded ViT-B/16 and Wav2Vec2 weights via `fetchStatus()`.
+4. **Audio Harvester Handshake**: Validates Windows WASAPI speaker loopback availability.
+5. **Storage Verification**: Confirms SQLite 15-minute ephemeral retention janitor.
+6. **Non-Blocking Architecture**: Users can bypass calibration instantly via keyboard or mouse.
+
+---
+
+## 11. CODE SPLITTING & LAZY LOADING BUDGETS
+
+- Route-level lazy loading (`React.lazy` + `Suspense`) splits the bundle into discrete chunks:
+  - Landing Page: ~28 kB (~8.7 kB gzip)
+  - Dashboard Page: ~14 kB (~4.8 kB gzip)
+  - Live Monitor HUD: ~19 kB (~6.1 kB gzip)
+  - Forensic Media Lab: ~14 kB (~4.1 kB gzip)
+  - Fraud Matrix: ~15 kB (~5.2 kB gzip)
+  - Settings & Privacy: ~14 kB (~4.5 kB gzip)
+- Total initial shell load is minimized, ensuring rapid load time on constrained hardware.

@@ -56,7 +56,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const navItems = [
-    { to: "/", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/", label: "3D Sentinel", icon: Shield },
+    { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/monitor", label: "Live Sentinel", icon: Radio },
     { to: "/analyze", label: "Forensic Lab", icon: FileSearch },
     { to: "/fraud-intel", label: "Scam Matrix", icon: Zap },
