@@ -55,7 +55,7 @@ export const Badge: React.FC<BadgeProps> = ({
       {...props}
     >
       {dot && (
-        <span className="relative flex h-1.5 w-1.5">
+        <span className="relative flex h-1.5 w-1.5 shrink-0">
           {pulsing && (
             <span
               className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${styles.dot}`}
@@ -64,7 +64,7 @@ export const Badge: React.FC<BadgeProps> = ({
           <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${styles.dot}`} />
         </span>
       )}
-      {children}
+      <span>{children}</span>
     </span>
   );
 };

@@ -1,27 +1,29 @@
 import React from "react";
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
-  glow?: "cyan" | "emerald" | "rose" | "none";
+  accent?: "cyan" | "emerald" | "amber" | "rose" | "none";
 }
 
 export const Card: React.FC<CardProps> = ({
-  glow = "none",
+  accent = "none",
   className = "",
   children,
   ...props
 }) => {
-  const glowClasses =
-    glow === "cyan"
-      ? "border-cyan-500/30 shadow-glowCyan"
-      : glow === "emerald"
-      ? "border-emerald-500/30 shadow-glowEmerald"
-      : glow === "rose"
-      ? "border-rose-500/35 shadow-glowRose"
+  const accentClasses =
+    accent === "cyan"
+      ? "border-cyan-500/35 ring-1 ring-cyan-500/10"
+      : accent === "emerald"
+      ? "border-emerald-500/35 ring-1 ring-emerald-500/10"
+      : accent === "amber"
+      ? "border-amber-500/35 ring-1 ring-amber-500/10"
+      : accent === "rose"
+      ? "border-rose-500/40 ring-1 ring-rose-500/15"
       : "border-white/10";
 
   return (
     <div
-      className={`glass-panel rounded-xl border p-5 relative overflow-hidden transition-all duration-150 ${glowClasses} ${className}`}
+      className={`glass-panel rounded-2xl border p-5 relative overflow-hidden transition-all duration-150 ${accentClasses} ${className}`}
       {...props}
     >
       {children}

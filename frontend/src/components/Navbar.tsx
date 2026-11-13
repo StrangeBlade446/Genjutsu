@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { SystemStatus, updateSettings } from "../services/api";
 import { Badge } from "./ui/Badge";
+import { Tooltip } from "./ui/Tooltip";
 
 interface NavbarProps {
   status: SystemStatus | null;
@@ -72,11 +73,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex items-center gap-3 cursor-pointer select-none"
         >
           <div className="relative">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-center text-cyan-400 shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex items-center justify-center text-cyan-400 shadow-sm">
               <Shield className="w-4 h-4 fill-cyan-400/20" />
             </div>
             {isMonitoring && (
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-400 rounded-full animate-ping" />
+              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-400 rounded-full" />
             )}
           </div>
           <div>
@@ -85,7 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 TRUSTWIRE
               </span>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/5 border border-white/10 text-slate-400">
-                DEFENSE
+                SHIELD
               </span>
             </div>
             <div className="text-[10px] font-mono text-slate-400 flex items-center gap-2">
@@ -99,7 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 />
                 {isConnected ? "CORE ONLINE" : "OFFLINE"}
               </span>
-              <span className="text-slate-600">|</span>
+              <span className="text-slate-600">•</span>
               <span className="text-slate-400">
                 {status?.resources?.device || "CPU AVX2"}
               </span>
@@ -111,7 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <nav
           role="navigation"
           aria-label="Primary Navigation"
-          className="hidden xl:flex items-center gap-1 bg-slate-950/60 p-1 rounded-xl border border-white/5"
+          className="hidden xl:flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -121,10 +122,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 to={item.to}
                 end={item.to === "/"}
                 className={({ isActive }) =>
-                  `flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-sans transition-all duration-150 ${
+                  `flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-sans transition-all duration-150 ${
                     isActive
-                      ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30 shadow-sm"
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
+                      ? "bg-slate-800 text-white font-medium border border-white/15 shadow-sm"
+                      : "text-slate-400 hover:text-white hover:bg-white/5 border border-transparent"
                   }`
                 }
               >
@@ -135,8 +136,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Medium screens navigation (icons + short labels) */}
-        <nav className="hidden md:flex xl:hidden items-center gap-1 bg-slate-950/60 p-1 rounded-xl border border-white/5">
+        {/* Medium screens navigation */}
+        <nav className="hidden md:flex xl:hidden items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -148,8 +149,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-sans transition-all duration-150 ${
                     isActive
-                      ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30"
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
+                      ? "bg-slate-800 text-white font-medium border border-white/15 shadow-sm"
+                      : "text-slate-400 hover:text-white hover:bg-white/5 border border-transparent"
                   }`
                 }
               >
@@ -167,7 +168,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Badge
               variant={isMonitoring ? "safe" : "neutral"}
               size="md"
-              dot
+              dot={isMonitoring}
               pulsing={isMonitoring}
               className="hidden sm:inline-flex cursor-pointer hover:border-white/20 transition-colors"
             >
@@ -176,49 +177,55 @@ export const Navbar: React.FC<NavbarProps> = ({
           </NavLink>
 
           {/* Low Resource Mode Toggle */}
-          <button
-            onClick={toggleLowResource}
-            title={
+          <Tooltip
+            content={
               isLowResource
-                ? "Low Resource Mode: Active (sampling throttled for efficiency)"
+                ? "Low Resource Mode: Active (sampling throttled for power efficiency)"
                 : "Low Resource Mode: Disabled (full 1.0 FPS & standard sampling)"
             }
-            className={`p-1.5 rounded-lg border transition-colors ${
-              isLowResource
-                ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                : "bg-slate-900/60 text-slate-400 hover:text-white border-white/10 hover:border-white/20"
-            }`}
-            aria-label="Toggle low resource mode"
           >
-            <Gauge className="w-4 h-4" />
-          </button>
+            <button
+              onClick={toggleLowResource}
+              className={`p-1.5 rounded-xl border transition-colors ${
+                isLowResource
+                  ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                  : "bg-slate-900/80 text-slate-400 hover:text-white border-white/10 hover:border-white/20"
+              }`}
+              aria-label="Toggle low resource mode"
+            >
+              <Gauge className="w-4 h-4" />
+            </button>
+          </Tooltip>
 
           {/* Sound Mute Toggle */}
-          <button
-            onClick={toggleMute}
-            title={
+          <Tooltip
+            content={
               isMuted
                 ? "Audio alert chime: Muted"
                 : "Audio alert chime: Enabled"
             }
-            className={`p-1.5 rounded-lg border transition-colors ${
-              isMuted
-                ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                : "bg-slate-900/60 text-slate-400 hover:text-white border-white/10 hover:border-white/20"
-            }`}
-            aria-label="Toggle sound alerts"
           >
-            {isMuted ? (
-              <VolumeX className="w-4 h-4" />
-            ) : (
-              <Volume2 className="w-4 h-4" />
-            )}
-          </button>
+            <button
+              onClick={toggleMute}
+              className={`p-1.5 rounded-xl border transition-colors ${
+                isMuted
+                  ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                  : "bg-slate-900/80 text-slate-400 hover:text-white border-white/10 hover:border-white/20"
+              }`}
+              aria-label="Toggle sound alerts"
+            >
+              {isMuted ? (
+                <VolumeX className="w-4 h-4" />
+              ) : (
+                <Volume2 className="w-4 h-4" />
+              )}
+            </button>
+          </Tooltip>
 
           {/* Mobile hamburger button */}
           <button
             onClick={() => setMobileMenuOpen((o) => !o)}
-            className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white border border-white/10 hover:bg-white/5"
+            className="md:hidden p-1.5 rounded-xl text-slate-400 hover:text-white border border-white/10 hover:bg-white/5"
             aria-label="Toggle navigation menu"
           >
             {mobileMenuOpen ? (
@@ -242,9 +249,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                 end={item.to === "/"}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-sans transition-colors ${
+                  `flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-sans transition-colors ${
                     isActive
-                      ? "bg-cyan-500/15 text-cyan-300 font-semibold border border-cyan-500/30"
+                      ? "bg-slate-800 text-white font-medium border border-white/15"
                       : "text-slate-400 hover:text-white hover:bg-white/5"
                   }`
                 }

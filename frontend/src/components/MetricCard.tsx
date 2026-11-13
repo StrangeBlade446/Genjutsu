@@ -32,15 +32,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
 
   const borderClass = glow
     ? badgeColor === "rose"
-      ? "border-rose-500/40 shadow-glowRose"
-      : "border-cyan-500/30 shadow-glowCyan"
+      ? "border-rose-500/40 ring-1 ring-rose-500/15"
+      : "border-cyan-500/35 ring-1 ring-cyan-500/15"
     : "border-white/10 hover:border-white/20";
 
   return (
     <motion.div
       whileHover={shouldReduceMotion ? {} : { y: -2 }}
       transition={{ duration: 0.15 }}
-      className={`glass-panel p-4 rounded-xl border relative overflow-hidden transition-all ${borderClass}`}
+      className={`glass-panel p-4 rounded-xl border relative overflow-hidden transition-all duration-150 ${borderClass}`}
     >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       </div>
 
       <div className="flex items-baseline gap-2 mt-1">
-        <div className="text-2xl font-bold font-mono tracking-tight text-white">
+        <div className="text-2xl font-bold font-mono tracking-tight text-white tabular-nums">
           {value}
         </div>
         {subValue && (

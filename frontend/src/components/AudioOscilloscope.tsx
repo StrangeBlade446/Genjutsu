@@ -1,23 +1,30 @@
 import React, { useEffect, useRef } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { Activity, Volume2, ShieldCheck, AlertTriangle } from "lucide-react";
+import { useReducedMotion } from "motion/react";
+import { Activity, Volume2, HelpCircle } from "lucide-react";
 import { Badge } from "./ui/Badge";
+import { Tooltip } from "./ui/Tooltip";
 
 interface AudioOscilloscopeProps {
   isActive: boolean;
   statusLabel?: string;
-  confidence?: number;
-  explanation?: string;
+  fusionResult?: {
+    label?: string;
+    successful_inferences?: number;
+    agreement?: string;
+    explanation?: string;
+  } | null;
 }
 
 export const AudioOscilloscope: React.FC<AudioOscilloscopeProps> = ({
   isActive,
   statusLabel = "idle",
-  confidence = 0.95,
-  explanation,
+  fusionResult,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const shouldReduceMotion = useReducedMotion();
+
+  const isAnomalous = statusLabel === "concerning_evidence";
+  const isInferring = statusLabel === "inferring";
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -67,7 +74,7 @@ export const AudioOscilloscope: React.FC<AudioOscilloscopeProps> = ({
       if (!isActive) {
         // Calm standby flatline
         ctx.beginPath();
-        ctx.strokeStyle = "rgba(100, 116, 139, 0.4)";
+        ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
         ctx.lineWidth = 1.5;
         ctx.moveTo(0, height / 2);
         ctx.lineTo(width, height / 2);
@@ -75,14 +82,12 @@ export const AudioOscilloscope: React.FC<AudioOscilloscopeProps> = ({
 
         ctx.fillStyle = "rgba(100, 116, 139, 0.5)";
         ctx.font = "10px 'JetBrains Mono', monospace";
-        ctx.fillText("AUDIO SUBSYSTEM IDLE", width / 2 - 60, height / 2 - 8);
+        ctx.fillText("AUDIO CAPTURE SUBSYSTEM IDLE", width / 2 - 75, height / 2 - 8);
         return;
       }
 
-      // Active state
-      const isConcerning = statusLabel === "concerning_evidence";
-      const waveColor = isConcerning ? "#EF4444" : "#00D8F6";
-
+      // Active state waveform rendering
+      const waveColor = isAnomalous ? "#EF4444" : "#00D8F6";
       ctx.strokeStyle = waveColor;
       ctx.lineWidth = 2;
 
@@ -95,116 +100,89 @@ export const AudioOscilloscope: React.FC<AudioOscilloscopeProps> = ({
         const envelope = Math.sin(normX * Math.PI);
         const harm1 = Math.sin(x * 0.04 + phase) * 20;
         const harm2 = Math.cos(x * 0.08 - phase * 1.5) * 10;
-        const harm3 = isConcerning ? Math.sin(x * 0.2 + phase * 3) * 14 : 0;
+        const harm3 = isAnomalous ? Math.sin(x * 0.2 + phase * 3) * 14 : 0;
         const y = midY + (harm1 + harm2 + harm3) * envelope;
         ctx.lineTo(x, y);
       }
       ctx.stroke();
 
-      // Discrete frequency bands at bottom
-      const barCount = 32;
-      const barWidth = width / barCount - 2;
-      for (let i = 0; i < barCount; i++) {
-        const bx = i * (barWidth + 2);
-        const barH = isConcerning
-          ? Math.abs(Math.sin(i * 0.4 + phase * 2)) * 32 + 4
-          : Math.abs(Math.cos(i * 0.2 + phase)) * 18 + 3;
-
-        ctx.fillStyle = isConcerning
-          ? "rgba(239, 68, 68, 0.5)"
-          : "rgba(16, 185, 129, 0.45)";
-        ctx.fillRect(bx, height - barH - 2, barWidth, barH);
-      }
-
       if (!shouldReduceMotion) {
-        phase += isConcerning ? 0.07 : 0.035;
+        phase += 0.05;
         animId = requestAnimationFrame(render);
       }
     };
 
     render();
-    return () => cancelAnimationFrame(animId);
-  }, [isActive, statusLabel, shouldReduceMotion]);
 
-  const isFake = statusLabel === "concerning_evidence";
+    return () => {
+      if (animId) cancelAnimationFrame(animId);
+    };
+  }, [isActive, isAnomalous, isInferring, shouldReduceMotion]);
 
   return (
-    <div className="glass-panel p-4 rounded-xl border border-white/10 relative overflow-hidden">
-      <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2">
+    <div className="glass-panel p-4 rounded-2xl border border-white/10 relative overflow-hidden">
+      <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2.5">
         <div className="flex items-center gap-2">
-          <Activity
+          <Volume2
             className={`w-4 h-4 ${isActive ? "text-cyan-400" : "text-slate-500"}`}
           />
           <h3 className="text-xs font-semibold text-slate-200 tracking-wider uppercase font-mono">
-            Acoustic Spectrum & Vocoder Discriminator
+            Acoustic Vocoder Oscilloscope
           </h3>
+          <Tooltip content="Wav2Vec2 discriminator inspects 16kHz audio for unnatural vocoder phase discontinuities and absence of natural vocal tract harmonics.">
+            <button className="text-slate-500 hover:text-slate-300">
+              <HelpCircle className="w-3.5 h-3.5" />
+            </button>
+          </Tooltip>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-            <Volume2 className="w-3.5 h-3.5 text-slate-500" /> 16 kHz WASAPI
-          </span>
-          <Badge
-            variant={isFake ? "danger" : isActive ? "safe" : "neutral"}
-            size="sm"
-            dot={isActive}
-            pulsing={isFake}
-          >
-            {isFake
-              ? "Vocoder Artifact"
+
+        <Badge
+          variant={
+            isAnomalous
+              ? "danger"
+              : isInferring
+              ? "info"
               : isActive
-              ? "Natural Voice"
-              : "Standby"}
-          </Badge>
-        </div>
+              ? "safe"
+              : "neutral"
+          }
+          size="sm"
+          dot={isActive}
+          pulsing={isAnomalous || isInferring}
+        >
+          {isAnomalous
+            ? "Synthetic Vocoder"
+            : isInferring
+            ? "Inspecting"
+            : isActive
+            ? "Authentic Audio"
+            : "Standby"}
+        </Badge>
       </div>
 
-      <div className="relative rounded-lg overflow-hidden bg-slate-950/80 border border-white/10">
+      <div className="relative rounded-xl overflow-hidden bg-slate-950/90 border border-white/10 aspect-video flex items-center justify-center">
         <canvas
           ref={canvasRef}
           width={640}
-          height={160}
-          className="w-full h-36 block"
+          height={360}
+          className="w-full h-full block"
         />
-
-        {/* HUD Telemetry Overlay */}
-        <div className="absolute top-2 right-3 font-mono text-[10px] text-slate-400 flex flex-col items-end gap-0.5 pointer-events-none">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">RUNTIME:</span>
-            <span className="text-slate-300 font-medium">Wav2Vec2 INT8</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">CONFIDENCE:</span>
-            <span
-              className={
-                isFake
-                  ? "text-rose-400 font-bold"
-                  : "text-emerald-400 font-bold"
-              }
-            >
-              {(confidence * 100).toFixed(1)}%
-            </span>
-          </div>
-        </div>
       </div>
 
-      {explanation && (
-        <motion.div
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={`mt-3 p-2.5 rounded-lg text-xs flex items-start gap-2 border font-mono ${
-            isFake
-              ? "bg-rose-950/30 text-rose-300 border-rose-500/35"
-              : "bg-emerald-950/25 text-emerald-300 border-emerald-500/25"
-          }`}
-        >
-          {isFake ? (
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-          ) : (
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-          )}
-          <div className="leading-relaxed">{explanation}</div>
-        </motion.div>
-      )}
+      {/* Acoustic Telemetry Footer */}
+      <div className="mt-3 pt-2.5 border-t border-white/5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="text-slate-400 flex items-center gap-2">
+          <Activity className="w-3.5 h-3.5 text-cyan-400" />
+          <span>SAMPLING: 16 kHz Mono WASAPI Loopback</span>
+        </div>
+        <div className="text-slate-400">
+          {fusionResult?.explanation
+            ? fusionResult.explanation
+            : isActive
+            ? "AUDIO THRESHOLD EVALUATION: CLEAR"
+            : "AUDIO ENGINE: IDLE"}
+        </div>
+      </div>
     </div>
   );
 };

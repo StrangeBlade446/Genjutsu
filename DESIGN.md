@@ -1,62 +1,68 @@
 # TRUSTWIRE DESIGN SYSTEM (DESIGN.md)
-**Version:** 1.0.0  
+**Version:** 2.0.0  
 **Classification:** Enterprise Dark-Mode Cybersecurity Interface  
 **Product:** Trustwire On-Device AI Deception Defense & Deepfake Shield  
 
 ---
 
-## 1. DESIGN PHILOSOPHY & OBJECTIVES
+## 1. DESIGN PHILOSOPHY & CORE PRINCIPLES
 
-Trustwire is an on-device, mission-critical cybersecurity system designed to defend enterprise financial transactions and executive communications against synthetic media (deepfakes) and multi-vector social engineering scams.
+Trustwire is an on-device, mission-critical cybersecurity system designed to defend enterprise financial transactions, executive communications, and corporate operations against synthetic media (deepfakes) and multi-vector social engineering scams.
 
-### Core Principles
-1. **Honest Telemetry:** Every metric, status badge, and waveform must reflect true backend state. Never simulate live telemetry or synthesize confidence scores when the system is idle or disconnected.
-2. **Restraint Over Decoration:** Eliminate generic "AI-tech" tropes—no oversized neon blooms, pseudo-futuristic scanlines obscuring text, or meaningless animations. Visual energy is reserved exclusively for high-risk alerts.
-3. **High-Density Ergonomics:** Enterprise security analysts require rapid scanning. Information is structured hierarchically with crisp borders, tabular typography for numbers, and consistent status nomenclature.
-4. **Zero-Trust Privacy:** The interface communicates clear consent boundaries, local-only processing guarantees, and ephemeral retention limits (15-minute diagnostic lifespan).
-5. **Accessibility & Keyboard Parity:** All critical monitoring controls, modals, and filters are fully keyboard accessible with visible focus rings (`#00D8F6`), semantic ARIA attributes, and strict adherence to `prefers-reduced-motion`.
+### 1.1 Invariant Principles
+1. **Honest Telemetry & Zero Fabrication**:
+   - Every metric, reticle, and status indicator must reflect verified backend state.
+   - Never simulate live telemetry or synthesize confidence scores when the system is idle or disconnected.
+   - Raw detector scores are deterministic threshold evaluations, not calibrated probabilities.
+   - Multi-detector disagreement is presented explicitly as "Disagreement", never as an averaged probability.
+2. **Restraint Over Decoration**:
+   - No excessive neon glows, blinding scanlines, or pseudo-futuristic glass washouts that impede analyst legibility.
+   - High visual energy (amber/rose) is strictly reserved for actionable threats and anomalies.
+3. **High-Density Operational Ergonomics**:
+   - Information hierarchy is optimized for rapid forensic triage.
+   - 1px structural borders, tabular numerals (`font-mono tabular-nums`), consistent badge nomenclature, and clear visual contrast.
+4. **Zero-Trust Privacy & Local Sovereignty**:
+   - The interface communicates unambiguous consent boundaries, local-only processing guarantees, and ephemeral retention limits (15-minute diagnostic lifespan).
+   - Zero telemetry egresses the machine (`127.0.0.1:8765`).
+5. **Accessibility & Keyboard Parity (WCAG 2.1 AA)**:
+   - Full keyboard navigation across all modals, tabs, and interactive triggers.
+   - Explicit focus rings (`#00D8F6`), semantic ARIA attributes (`role="tablist"`, `role="tabpanel"`, `role="dialog"`, `role="tooltip"`, `role="alert"`), and strict adherence to `prefers-reduced-motion`.
 
 ---
 
-## 2. COLOR PALETTE & TOKENS
+## 2. TOKEN ARCHITECTURE & COLOR SYSTEM
 
-The color palette is built on deep graphite and obsidian backgrounds with high-contrast foreground text, subtle slate structural borders, and purposeful semantic accents.
+Trustwire uses a 3-layer token architecture:
+**Primitive Tokens** (raw color and spacing values) → **Semantic Tokens** (purpose-based aliases) → **Component Tokens** (component-scoped bindings).
 
-### Surface & Background Tokens
-| Token | Hex Value | Semantic Role |
+### 2.1 Surface & Background Tokens
+| Token | Hex Value | Role |
 | :--- | :--- | :--- |
-| `surface-canvas` | `#070A0F` | Global application canvas background |
-| `surface-subtle` | `#0B0F17` | Secondary surface background (panels, sidebars) |
+| `surface-canvas` | `#070A0F` | Global desktop canvas background |
+| `surface-subtle` | `#0B0F17` | Navigation bar, secondary panels, well wells |
 | `surface-card` | `#101722` | Component card surface |
-| `surface-overlay` | `#162032` | Dropdowns, popovers, modals, hover states |
-| `surface-contrast` | `#1E293B` | Interactive input containers, sunken wells |
+| `surface-overlay` | `#162032` | Dropdowns, popovers, modals |
+| `surface-contrast` | `#1A2438` | Interactive input containers |
 
-### Border Tokens
-| Token | Hex Value | Usage |
+### 2.2 Structural & Border Tokens
+| Token | Value | Role |
 | :--- | :--- | :--- |
-| `border-subtle` | `rgba(255, 255, 255, 0.07)` | Standard dividing lines, card outlines |
-| `border-default` | `rgba(255, 255, 255, 0.12)` | Component borders, interactive element edges |
-| `border-focus` | `#00D8F6` | Keyboard focus rings and active selections |
-| `border-danger` | `rgba(239, 68, 68, 0.50)` | Critical threat highlight borders |
-| `border-warning` | `rgba(245, 158, 11, 0.40)` | Cautionary/elevated risk borders |
-| `border-safe` | `rgba(16, 185, 129, 0.40)` | Verified authentic borders |
+| `border-subtle` | `rgba(255, 255, 255, 0.06)` | Secondary dividers |
+| `border-default` | `rgba(255, 255, 255, 0.08)` | Standard card and container borders |
+| `border-strong` | `rgba(255, 255, 255, 0.15)` | Interactive element borders and focus rings |
+| `border-focus` | `#00D8F6` | Keyboard focus indicator (2px solid, 2px offset) |
+| `border-danger` | `rgba(239, 68, 68, 0.35)` | Critical threat highlight |
+| `border-warning` | `rgba(245, 158, 11, 0.30)` | Cautionary / elevated risk highlight |
+| `border-safe` | `rgba(16, 185, 129, 0.30)` | Verified authentic highlight |
 
-### Text & Typography Colors
-| Token | Hex Value | Usage |
-| :--- | :--- | :--- |
-| `text-primary` | `#F8FAFC` | Headings, critical data values, active labels (High contrast) |
-| `text-secondary` | `#94A3B8` | Body text, descriptive explanations, metric labels |
-| `text-muted` | `#64748B` | Timestamps, auxiliary tags, hints, inactive states |
-| `text-accent` | `#00D8F6` | Cyan accent text, verified protocols |
-
-### Semantic State Colors
-| State | Foreground | Background Tint | Border Tint | Usage |
+### 2.3 Semantic State Tokens
+| Semantic Role | Foreground | Background Tint | Border Tint | Operational Meaning |
 | :--- | :--- | :--- | :--- | :--- |
-| **Safe / Authentic** | `#10B981` | `rgba(16, 185, 129, 0.10)` | `rgba(16, 185, 129, 0.30)` | Human biometric verified, normal patterns |
-| **Caution / Elevated** | `#F59E0B` | `rgba(245, 158, 11, 0.10)` | `rgba(245, 158, 11, 0.30)` | Suspicious syntax, single-vector coercion |
-| **Danger / High Risk**| `#EF4444` | `rgba(239, 68, 68, 0.12)` | `rgba(239, 68, 68, 0.40)` | Multi-vector extortion, GAN artifacts, synthetic voice |
-| **Info / Protocol** | `#00D8F6` | `rgba(0, 216, 246, 0.10)` | `rgba(0, 216, 246, 0.30)` | System telemetry, local model runtimes |
-| **Neutral / Standby** | `#94A3B8` | `rgba(255, 255, 255, 0.04)`| `rgba(255, 255, 255, 0.10)`| Idle sentinel, unengaged monitor |
+| **Safe / Authentic** | `#10B981` | `rgba(16, 185, 129, 0.10)` | `rgba(16, 185, 129, 0.28)` | Verified biological human traits, normal baseline |
+| **Caution / Warning** | `#F59E0B` | `rgba(245, 158, 11, 0.10)` | `rgba(245, 158, 11, 0.28)` | Single-vector coercion, suspicious syntax, detector disagreement |
+| **Danger / High Risk**| `#EF4444` | `rgba(239, 68, 68, 0.10)` | `rgba(239, 68, 68, 0.32)` | Multi-vector extortion, GAN facial warping, synthetic vocoder |
+| **Info / Protocol** | `#00D8F6` | `rgba(0, 216, 246, 0.08)` | `rgba(0, 216, 246, 0.28)` | Active sampling, system telemetry, local runtime status |
+| **Neutral / Standby** | `#94A3B8` | `rgba(255, 255, 255, 0.04)`| `rgba(255, 255, 255, 0.08)`| Idle sentinel, unengaged monitor |
 
 ---
 
@@ -64,11 +70,11 @@ The color palette is built on deep graphite and obsidian backgrounds with high-c
 
 Trustwire couples a modern geometric sans-serif for interface clarity with a monospace typeface for forensic data, model latency, and system telemetry.
 
-### Font Families
-- **Display & UI Sans:** `Sora`, `Inter`, `-apple-system`, `Segoe UI`, `sans-serif`
+### 3.1 Font Families
+- **Display & UI Sans:** `Sora`, `Inter`, `Segoe UI`, `-apple-system`, `sans-serif`
 - **Forensic & Data Mono:** `JetBrains Mono`, `IBM Plex Mono`, `Consolas`, `monospace`
 
-### Scale & Weight
+### 3.2 Scale & Weight
 | Role | Size | Weight | Tracking | Case | Font Family |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Page Title (H1) | 24px (1.5rem) | 700 Bold | -0.025em | Title Case | Sans |
@@ -76,93 +82,91 @@ Trustwire couples a modern geometric sans-serif for interface clarity with a mon
 | Component Header (H3)| 14px (0.875rem) | 600 Semibold | 0.00em | Title Case | Sans |
 | Primary Body | 13px (0.8125rem)| 400 Regular | 0.00em | Sentence Case | Sans |
 | Data / Code / Labels | 11px (0.6875rem)| 500 Medium | +0.05em | Uppercase | Mono |
-| Metric Value (Large)| 28px (1.75rem) | 700 Bold | -0.02em | Normal | Mono |
+| Metric Value (Large)| 24px–28px | 700 Bold | -0.02em | Tabular Nums | Mono |
 | Timestamp / Meta | 10px (0.625rem) | 400 Regular | +0.02em | Normal | Mono |
 
 ---
 
-## 4. SPACING, GRID & ELEVATION
+## 4. REUSABLE COMPONENT SPECIFICATIONS
 
-### Layout Grid
-- Max width: `1280px` (`max-w-7xl`), centered.
-- Responsive container margins: `16px` on compact screens (`<768px`), `24px` on desktop (`>=1024px`).
-- Card gap standard: `16px` (`gap-4`) for metric rows; `24px` (`gap-6`) between major view sections.
+### 4.1 Button (`Button.tsx`)
+- **Primary**: Cyan accent (`bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold px-4 py-2 rounded-xl`).
+- **Danger**: Rose tint (`bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 px-4 py-2 rounded-xl`).
+- **Secondary**: Charcoal slate (`bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border border-slate-700/50 px-4 py-2 rounded-xl`).
+- **Outline**: Transparent glass (`bg-transparent hover:bg-white/5 text-slate-300 border border-white/15 px-3 py-1.5 rounded-xl`).
+- **Ghost**: Minimal (`text-slate-400 hover:text-white p-1.5 rounded-lg`).
+- **Keyboard Focus**: `focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950`.
 
-### Elevation & Borders
-- Cards employ flat 1px borders (`border-white/10`) on deep charcoal backgrounds rather than heavy drop shadows.
-- Subtle inner highlight: `inset 0 1px 0 0 rgba(255, 255, 255, 0.05)`.
-- Active threat cards use a controlled colored ring (`ring-1 ring-rose-500/50`) without blur washouts.
+### 4.2 Badge (`Badge.tsx`)
+- Compact pill (`rounded-md`, uppercase monospace, tracking-wider).
+- Variants: `safe`, `warning`, `danger`, `info`, `neutral`.
+- Optional 6px solid dot; subtle pulsing only when actively sampling or flagging critical risk.
 
----
+### 4.3 Card (`Card.tsx`)
+- Flat 1px borders (`border-white/10`) on charcoal background (`#101722`).
+- Subtle inner highlight (`inset 0 1px 0 0 rgba(255, 255, 255, 0.04)`).
+- Risk borders: `border-rose-500/40 ring-1 ring-rose-500/15` (controlled, crisp, no fuzzy blur halos).
 
-## 5. COMPONENT SYSTEM SPECIFICATIONS
+### 4.4 Dialog / Modal (`Dialog.tsx`)
+- Backdrop: `bg-black/80 backdrop-blur-sm`.
+- Container: `#0F172A` with `border-white/15`, `rounded-2xl`, max height `90vh` with inner scroll.
+- Escape key listener and click-outside dismissal.
+- Full ARIA markup (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-describedby`).
 
-### 5.1 Buttons
-- **Primary Action (Engage/Run):** Cyan accent (`bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold px-4 py-2 rounded-lg transition-colors`).
-- **Danger Action (Disengage/Purge):** Rose tint (`bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-medium px-4 py-2 rounded-lg`).
-- **Secondary / Outline:** Charcoal glass (`bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 px-3 py-1.5 rounded-lg`).
-- **Ghost / Icon:** Minimal (`text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5`).
-- All buttons show clear focus rings (`focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950`).
+### 4.5 Tabs (`Tabs.tsx`)
+- Tab container (`TabsList`) with `role="tablist"` and keyboard navigation.
+- Individual tab triggers (`TabsTrigger`) with `role="tab"`, `aria-selected`, and clean active indicator.
+- Content panel (`TabsContent`) with `role="tabpanel"`.
 
-### 5.2 Badges & Status Indicators
-- **Shape:** Pill with 4px border radius (`rounded-md`).
-- **Typography:** 10px monospace uppercase with letter-spacing (`tracking-wider`).
-- **Dot Indicator:** 6px solid dot preceding the label. Solid when stable; pulsing ring only when actively inspecting.
+### 4.6 Tooltip (`Tooltip.tsx`)
+- Accessible hover and keyboard-focus tooltip with `role="tooltip"` and `aria-describedby`.
+- 100ms micro-transition with subtle scale.
 
-### 5.3 Modals & Dialogs
-- Backdropped with `bg-black/75 backdrop-blur-sm`.
-- Contained within `surface-subtle` border `border-white/15` with keyboard escape (`Esc`) listener and initial focus trap.
-- Consent dialogue for capture permissions clearly states: "Trustwire accesses display buffer and WASAPI speaker loopback locally. Zero data leaves your machine."
+### 4.7 Select / Dropdown (`Select.tsx`)
+- Custom styled select with chevron, accessible label, error message, and keyboard focus ring.
 
-### 5.4 Form Controls & Source Selectors
-- Native-styled custom controls with deep graphite background, clear chevron icons, and accessible option tags.
-- Disables cleanly when monitoring is engaged to prevent mid-session handle dissociation.
+### 4.8 AlertBanner (`AlertBanner.tsx`)
+- Standardized inline banner for system state (Offline, Threat Warning, Success Confirmation).
 
----
-
-## 6. INTERACTION & ANIMATION GUIDELINES
-
-### Principles
-- Animations must be functional, not ornamental.
-- **Card Hover:** Subtle elevation step (`translateY(-2px)` over `150ms ease-out`).
-- **Waveform & Reticle:** Animate only when `status.monitoring.active === true` AND incoming frames or audio chunks are detected. When idle, display a calm static standby raster.
-- **Toast Alerts:** Enter from top-right with `opacity: 0, y: -10` to `opacity: 1, y: 0` in `200ms`. Auto-dismiss after 8 seconds with accessible close button.
-- **Reduced Motion:** If `prefers-reduced-motion: reduce` is active, all transitions collapse to instant state swaps (`0.01ms`) and all rotational/pulsing keyframes are paused.
+### 4.9 EmptyState (`EmptyState.tsx`)
+- Clean, reassuring empty state with icon, title, description, and optional action.
 
 ---
 
-## 7. ACCESSIBILITY & COMPLIANCE (WCAG 2.1 AA)
+## 5. INTERACTION & ANIMATION GUIDELINES
 
-1. **Color Contrast:** All body text meets minimum 4.5:1 contrast against `#070A0F` and `#101722`. High-contrast primary text (`#F8FAFC`) achieves 15.2:1 contrast.
-2. **Interactive States:** No reliance on color alone for risk severity; every threat level is accompanied by an icon (`CheckCircle`, `AlertTriangle`, `ShieldAlert`) and explicit text (`AUTHENTIC`, `ELEVATED RISK`, `CRITICAL ANOMALY`).
-3. **Screen Readers:** Landmark roles (`role="main"`, `role="navigation"`, `role="status"`), `aria-live="polite"` on real-time transcript additions and alert counters.
-4. **Keyboard Navigation:** Tab-index order follows logical reading order. Dialogs return focus to trigger button upon close.
+### 5.1 Principles
+- Motion must be purposeful and communicate state transitions.
+- **Card Hover**: Subtle lift (`translateY(-2px)` over 150ms).
+- **Oscilloscope Waveform**: Animates exclusively when `isMonitoring === true` AND audio RMS exceeds the 0.008 silence gate. When idle, renders a calm static standby raster.
+- **Optical Reticle**: Animate scanning line only during active inspection.
+- **Reduced Motion**: Under `prefers-reduced-motion: reduce`, all animations collapse to 0.01ms state swaps, canvas waveforms render static snapshots, and looping keyframes are halted.
 
 ---
 
-## 8. SYSTEM ARCHITECTURE & DATA FLOW
+## 6. SYSTEM ARCHITECTURE & DATA FLOW
 
 ```mermaid
 flowchart LR
     subgraph Host["Windows Host Environment"]
-        Display["Display / Window (MSS / GDI)"]
-        Audio["System Audio (WASAPI Loopback)"]
+        Display["Screen / Window Buffer (MSS / GDI)"]
+        Audio["Speaker Loopback (WASAPI)"]
     end
 
     subgraph Core["Trustwire On-Device Core (FastAPI :8765)"]
         CapCtrl["Capture Controller"]
         
-        subgraph Neural["Inference Runtime"]
-            ViT["ViT-B/16 (Face Warping)"]
-            Wav2Vec["Wav2Vec2 (Acoustic Vocoder)"]
-            Whisper["Faster-Whisper (ASR)"]
+        subgraph Neural["On-Device Inference Sandbox"]
+            ViT["ViT-B/16 (Face Seam Warping)"]
+            Wav2Vec["Wav2Vec2 (Neural Vocoder)"]
+            Whisper["Faster-Whisper (On-Device ASR)"]
             NLP["Compounding Risk Matrix"]
         end
 
         Fusion["Authenticity Fusion Engine"]
         Gate["Alert Gate & Cooldown"]
         Store[("Local SQLite Event Store")]
-        Retention["15-Min Retention Janitor"]
+        Retention["15-Minute Retention Janitor"]
     end
 
     subgraph UI["Desktop Frontend (React 18 / Vite)"]
@@ -185,13 +189,21 @@ flowchart LR
 
 ---
 
-## 9. SCREEN SPECIFICATION SUMMARY
+## 7. SCREEN SPECIFICATIONS SUMMARY
 
-| Screen Route | Title | Key Components & Purpose |
+| Route | Title | Key Components & Purpose |
 | :--- | :--- | :--- |
-| `/` | Security Command Dashboard | High-level protection posture, active sentinel status, connection metrics, recent threat log, primary security actions. |
-| `/monitor` | Live Monitoring (Sentinel) | Dual optical & acoustic reticles, live window/display source selector, real-time speech transcription stream with risk highlighting. |
-| `/analyze` | Forensic Media Lab | Offline drag & drop media file inspector (ViT face crops, SynthID correlation, Wav2Vec2 chunks, explainable evidence timeline). |
-| `/fraud-intel`| Financial Fraud Matrix | Compounding social engineering rules simulator, multi-vector taxonomy, keyword weights, educational negation handling. |
+| `/` | Security Command Dashboard | High-level protection posture, active sentinel status, supported application indicators, recent threat log, primary security actions. |
+| `/monitor` | Live Sentinel HUD | Dual optical ViT & acoustic vocoder reticles, live window/display source selector, real-time speech transcription stream with risk highlighting. |
+| `/analyze` | Forensic Media Lab | Offline drag & drop media file inspector (ViT face crops, Wav2Vec2 chunks, multi-model fusion agreement/disagreement). |
+| `/fraud-intel`| Financial Fraud Matrix | Compounding social engineering rules simulator, 6-category taxonomy, keyword weights, educational negation handling. |
 | `/history` | Incident Audit Log | Chronological security history, severity and modality filters, detailed event inspection, retention & purge actions. |
-| `/settings` | Settings & Privacy Vault | Ephemeral data retention window (900s sweep), local directory info, mute/audio toggles, low-resource mode, neural model runtime graph. |
+| `/settings` | Settings & Privacy Vault | Ephemeral data retention window (900s sweep), local directory info, mute/audio toggles, low-resource mode, neural model runtime registry. |
+
+---
+
+## 8. WINDOWS DESKTOP ERGONOMICS & SCALING
+
+1. **Display Scaling**: Tested and optimized for 100%, 125%, 150%, and 175% Windows DPI scaling.
+2. **Minimum Window Resolution**: `1024x768px`. Optimal desktop experience: `1440x900px` to `4K`.
+3. **Contrast Compliance**: Primary text achieves 15.2:1 contrast against `#070A0F`. Muted text achieves minimum 4.8:1 contrast.

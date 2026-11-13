@@ -5,6 +5,8 @@
 @layer base {
   :root {
     color-scheme: dark;
+    --font-sans: "Sora", "Inter", "Segoe UI", -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "IBM Plex Mono", Consolas, monospace;
   }
 
   body {
@@ -13,7 +15,7 @@
     background-color: #070A0F;
   }
 
-  /* Custom Sleek Scrollbar */
+  /* Custom Clean Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -29,7 +31,7 @@
     background: #334155;
   }
 
-  /* Accessible focus indicators */
+  /* Accessible focus indicators across the application */
   :focus-visible {
     outline: 2px solid #00D8F6;
     outline-offset: 2px;
@@ -44,25 +46,40 @@
       linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
   }
 
+  /* Restrained, crisp surfaces */
+  .surface-panel {
+    background: #0B0F17;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .surface-card {
+    background: #101722;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .surface-subtle {
+    background: #0B0F17;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .surface-overlay {
+    background: #162032;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  /* Retain glass-panel alias with restrained backdrop */
   .glass-panel {
-    background: rgba(11, 16, 23, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(11, 16, 23, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   .glass-panel-subtle {
-    background: rgba(15, 22, 34, 0.70);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(16, 23, 34, 0.85);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
     border: 1px solid rgba(255, 255, 255, 0.06);
-  }
-
-  .glass-panel-glow {
-    background: rgba(11, 16, 23, 0.90);
-    backdrop-filter: blur(16px);
-    border: 1px solid rgba(0, 216, 246, 0.25);
-    box-shadow: 0 4px 20px -2px rgba(0, 216, 246, 0.15);
   }
 
   .hud-corner {

@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { motion } from "motion/react";
 import {
   ShieldAlert,
   Play,
@@ -10,12 +9,14 @@ import {
   Clock,
   Terminal,
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
   RefreshCw,
   Volume2,
   Lock,
   AppWindow,
   Info,
+  ShieldCheck,
+  AlertOctagon,
 } from "lucide-react";
 import {
   CaptureSource,
@@ -32,6 +33,9 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription } from "../components/ui/Card";
 import { Dialog } from "../components/ui/Dialog";
+import { AlertBanner } from "../components/ui/AlertBanner";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Select } from "../components/ui/Select";
 
 interface LiveMonitorPageProps {
   status: SystemStatus | null;
@@ -70,7 +74,6 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         setSelectedSource(list[0].id);
       }
     } catch {
-      // Clean fallback if enumeration fails
       setSources([
         { id: "monitor:0", name: "Primary Display (Default)", kind: "display" },
       ]);
@@ -128,19 +131,28 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               <span className="text-[11px] font-mono text-slate-400">
                 100% On-Device GDI + WASAPI
               </span>
+              <span className="text-slate-600">•</span>
+              <span className="text-[11px] font-mono text-cyan-400">
+                15-Min Ephemeral Retention
+              </span>
             </div>
-            <h1 className="text-2xl font-bold font-sans tracking-tight text-white">
-              Live Media & Audio Defense Stream
+            <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
+              <span>Live Media & Audio Defense Stream</span>
+              {isMonitoring && (
+                <Badge variant="safe" size="sm" dot pulsing>
+                  Live Telemetry
+                </Badge>
+              )}
             </h1>
             <p className="text-xs font-sans text-slate-400 mt-1 max-w-xl leading-relaxed">
-              Real-time optical frame sampling (1.0 FPS) and WASAPI speaker loopback audio discrimination.
+              Optical frame sampling (1.0 FPS) and WASAPI speaker loopback audio discrimination.
               All tensors are processed locally and discarded within the 15-minute retention window.
             </p>
           </div>
 
           {/* Action Center */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-950/70 p-1.5 rounded-xl border border-white/10">
+            <div className="flex items-center gap-2 bg-slate-950/80 p-1.5 rounded-xl border border-white/10">
               <AppWindow className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
               <select
                 disabled={isMonitoring || isLoading}
@@ -155,6 +167,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 ))}
               </select>
               <button
+                type="button"
                 onClick={loadSources}
                 title="Refresh application windows"
                 disabled={isMonitoring}
@@ -189,9 +202,13 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mt-4 p-3 rounded-lg bg-rose-950/60 border border-rose-500/50 text-xs font-mono text-rose-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-rose-400" />
-            <span>{errorMsg}</span>
+          <div className="mt-4">
+            <AlertBanner
+              variant="danger"
+              title="Sentinel Error"
+              message={errorMsg}
+              onDismiss={() => setErrorMsg(null)}
+            />
           </div>
         )}
       </div>
@@ -210,8 +227,8 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               : "IDLE"
           }
           subValue={
-            videoFusion
-              ? `${(videoFusion.confidence * 100).toFixed(0)}% Conf`
+            videoFusion?.agreement
+              ? `Mode: ${videoFusion.agreement}`
               : "1.0 FPS GDI"
           }
           badge={
@@ -244,8 +261,8 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               : "IDLE"
           }
           subValue={
-            audioFusion
-              ? `${(audioFusion.confidence * 100).toFixed(0)}% Conf`
+            audioFusion?.agreement
+              ? `Mode: ${audioFusion.agreement}`
               : "16 kHz Loopback"
           }
           badge={
@@ -275,7 +292,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
               ? "ELEVATED"
               : "CLEAR"
           }
-          subValue="Multi-Vector Rules"
+          subValue="Compounding Risk NLP"
           badge={
             financialStatus === "danger"
               ? "DANGER"
@@ -311,26 +328,24 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         <VideoScanHUD
           isActive={isMonitoring}
           statusLabel={videoStatus}
-          confidence={videoFusion?.confidence ?? 0.95}
-          explanation={videoFusion?.explanation}
+          fusionResult={videoFusion}
         />
         <AudioOscilloscope
           isActive={isMonitoring}
           statusLabel={audioStatus}
-          confidence={audioFusion?.confidence ?? 0.95}
-          explanation={audioFusion?.explanation}
+          fusionResult={audioFusion}
         />
       </div>
 
       {/* Bottom Section: Real-Time Transcripts & Threat Dispatches */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Rolling Speech Transcripts */}
-        <div className="glass-panel p-5 rounded-xl border border-white/10 flex flex-col h-72">
+        <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-col h-80">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
             <div className="flex items-center gap-2">
               <Terminal className="w-4 h-4 text-cyan-400" />
               <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">
-                Live Speech Stream & Social Engineering NLP
+                Live Speech Stream & Financial Keyword Analysis
               </h3>
             </div>
             <span className="text-[10px] font-mono text-slate-400">
@@ -338,37 +353,48 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
             {transcripts.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-500 font-mono text-xs text-center p-4">
-                <Terminal className="w-6 h-6 text-slate-600 mb-1" />
-                <div>AWAITING SPEECH ACTIVITY...</div>
-                <div className="text-[11px] text-slate-500 mt-1 max-w-xs">
-                  Transcribing dialogue from Windows WASAPI loopback audio and scanning for coercion vectors.
-                </div>
-              </div>
+              <EmptyState
+                icon={<Terminal className="w-6 h-6 text-slate-500" />}
+                title="Awaiting Speech Activity"
+                description="When audio is detected above the WASAPI silence gate, speech is transcribed locally and evaluated for financial coercion patterns."
+                className="h-full border-none p-4"
+              />
             ) : (
               transcripts.map((t, idx) => (
                 <div
                   key={idx}
-                  className={`p-2.5 rounded-lg border text-xs font-mono transition-colors ${
+                  className={`p-3 rounded-xl border text-xs font-mono transition-colors ${
                     t.financial?.alert
-                      ? "bg-rose-950/30 border-rose-500/40 text-rose-200"
-                      : "bg-slate-950/40 border-white/5 text-slate-300"
+                      ? "bg-rose-950/25 border-rose-500/40 text-rose-200"
+                      : "bg-slate-950/50 border-white/5 text-slate-300"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+                  <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
                     <span>{new Date(t.ts * 1000).toLocaleTimeString()}</span>
-                    {t.financial?.alert && (
+                    {t.financial?.alert ? (
                       <span className="text-rose-400 font-bold uppercase tracking-wider">
-                        RISK SCORE: {(t.financial.score * 100).toFixed(0)}%
+                        RISK DETECTED ({t.financial.severity})
+                      </span>
+                    ) : (
+                      <span className="text-emerald-400 font-medium">
+                        BASELINE CLEAR
                       </span>
                     )}
                   </div>
-                  <div>"{t.text}"</div>
+                  <div className="font-sans leading-relaxed text-slate-100">
+                    "{t.text}"
+                  </div>
                   {t.financial?.reason && (
-                    <div className="text-[11px] text-amber-300 mt-1.5 pt-1.5 border-t border-white/5">
-                      ⚠️ {t.financial.reason}
+                    <div className="text-[11px] font-sans text-amber-300 mt-2 pt-2 border-t border-white/5 flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
+                      <span>{t.financial.reason}</span>
+                    </div>
+                  )}
+                  {t.financial?.alert && (
+                    <div className="mt-2 text-[10px] font-mono text-slate-400">
+                      Note: Keyword matches indicate suspicious patterns; verify via out-of-band communication before taking action.
                     </div>
                   )}
                 </div>
@@ -378,7 +404,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {/* Live Alerts Dispatch Hub */}
-        <div className="glass-panel p-5 rounded-xl border border-white/10 flex flex-col h-72">
+        <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-col h-80">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-rose-400" />
@@ -391,20 +417,19 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
             </span>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
             {alerts.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-500 font-mono text-xs text-center p-4">
-                <CheckCircle className="w-6 h-6 text-emerald-500/40 mb-1" />
-                <div className="text-slate-300 font-medium">ZERO INTEGRITY ANOMALIES</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
-                  No synthetic video seams or acoustic vocoder artifacts detected.
-                </div>
-              </div>
+              <EmptyState
+                icon={<CheckCircle2 className="w-6 h-6 text-emerald-400" />}
+                title="Zero Integrity Anomalies"
+                description="No synthetic video seams, vocoder distortions, or financial coercion patterns have been flagged."
+                className="h-full border-none p-4"
+              />
             ) : (
               alerts.map((a, idx) => (
                 <div
                   key={idx}
-                  className="p-2.5 rounded-lg border bg-slate-950/40 border-white/5 hover:border-white/15 transition-colors"
+                  className="p-3 rounded-xl border bg-slate-950/40 border-white/5 hover:border-white/15 transition-colors"
                 >
                   <div className="flex items-center justify-between text-[10px] font-mono mb-1">
                     <Badge
@@ -424,7 +449,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                     </span>
                   </div>
                   <h4 className="text-xs font-semibold text-white font-sans">{a.title}</h4>
-                  <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                  <p className="text-[11px] text-slate-400 mt-1 leading-snug font-sans">
                     {a.message}
                   </p>
                 </div>
@@ -439,7 +464,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         isOpen={isConsentModalOpen}
         onClose={() => setIsConsentModalOpen(false)}
         title="Consent & Sentinel Authorization"
-        description="Verify capture permissions and select the active communication target."
+        description="Verify capture boundaries and choose the communication application source."
         footer={
           <>
             <Button
@@ -460,34 +485,28 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         }
       >
         <div className="space-y-4">
-          <div className="p-3 rounded-lg bg-slate-950 border border-white/10 text-xs font-sans text-slate-300 leading-relaxed space-y-1">
-            <span className="text-white font-semibold block">
+          <div className="p-3.5 rounded-xl bg-slate-950 border border-white/10 text-xs font-sans text-slate-300 leading-relaxed space-y-1">
+            <span className="text-white font-semibold flex items-center gap-1.5 mb-1">
+              <Lock className="w-3.5 h-3.5 text-cyan-400" />
               Authorization Confirmation:
             </span>
             <p>
-              By starting the Sentinel, you authorize Trustwire to sample frames from the selected window/display and capture the system audio loopback via WASAPI.
+              By starting the Sentinel, you authorize Trustwire to sample frames from the selected window/display and capture system audio loopback via WASAPI.
             </p>
             <p className="text-slate-400 text-[11px] pt-1">
               Data remains exclusively in local system RAM and ephemeral disk storage. No raw audio or video is transmitted externally or retained past 15 minutes.
             </p>
           </div>
 
-          <div>
-            <label className="block text-xs font-mono text-slate-300 uppercase mb-1.5">
-              Select Capture Source:
-            </label>
-            <select
-              value={selectedSource}
-              onChange={(e) => setSelectedSource(e.target.value)}
-              className="w-full bg-slate-950 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400 transition-colors"
-            >
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Capture Target"
+            value={selectedSource}
+            onChange={(e) => setSelectedSource(e.target.value)}
+            options={sources.map((s) => ({
+              value: s.id,
+              label: `${s.name}${s.width ? ` (${s.width}x${s.height})` : ""}`,
+            }))}
+          />
         </div>
       </Dialog>
     </div>

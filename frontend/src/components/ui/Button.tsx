@@ -20,7 +20,7 @@ export interface ButtonProps
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-600 text-slate-950 font-semibold shadow-sm focus-visible:ring-cyan-400",
+    "bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-600 text-slate-950 font-semibold shadow-sm focus-visible:ring-cyan-400 border border-transparent",
   danger:
     "bg-rose-500/15 hover:bg-rose-500/25 active:bg-rose-500/35 text-rose-300 border border-rose-500/35 focus-visible:ring-rose-400",
   secondary:
@@ -28,7 +28,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline:
     "bg-transparent hover:bg-white/5 active:bg-white/10 text-slate-300 border border-white/15 hover:border-white/30 focus-visible:ring-slate-400",
   ghost:
-    "bg-transparent hover:bg-white/5 active:bg-white/10 text-slate-400 hover:text-white focus-visible:ring-slate-400",
+    "bg-transparent hover:bg-white/5 active:bg-white/10 text-slate-400 hover:text-white focus-visible:ring-slate-400 border border-transparent",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

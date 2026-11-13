@@ -95,32 +95,75 @@ export interface FinancialAnalysis {
 }
 
 export interface MediaAnalysisResult {
+  job_id?: string;
   filename: string;
-  status: string;
+  status?: string;
+  kind?: string;
+  size_bytes?: number;
   duration_seconds: number;
+  analysis_seconds?: number;
+  frames_analysed?: number;
+  overall?: {
+    label: "no_concerning_evidence" | "concerning_evidence" | "unable_to_determine" | "disagreement" | string;
+    summary: string;
+  };
   video?: {
-    classification: string;
-    confidence_score: number;
-    frames_analyzed: number;
-    suspicious_frames_count: number;
-    suspicious_timestamps: number[];
+    label?: string;
+    successful_inferences?: number;
+    agreement?: string;
+    explanation?: string;
+    unavailable?: string[];
+    failed?: string[];
+    results?: Array<{
+      model_id: string;
+      status: string;
+      decision?: string;
+      raw_score?: number;
+      detail?: string;
+      error?: string | null;
+    }>;
+    classification?: string;
+    confidence_score?: number;
+    frames_analyzed?: number;
+    suspicious_frames_count?: number;
+    suspicious_timestamps?: number[];
     evidence_summary?: string;
     synthid_watermark_score?: number;
   };
   audio?: {
-    classification: string;
-    confidence_score: number;
-    duration_seconds: number;
-    chunks_analyzed: number;
-    suspicious_time_ranges: Array<[number, number]>;
+    label?: string;
+    successful_inferences?: number;
+    agreement?: string;
+    explanation?: string;
+    unavailable?: string[];
+    failed?: string[];
+    results?: Array<{
+      model_id: string;
+      status: string;
+      decision?: string;
+      raw_score?: number;
+      detail?: string;
+      error?: string | null;
+    }>;
+    classification?: string;
+    confidence_score?: number;
+    duration_seconds?: number;
+    chunks_analyzed?: number;
+    suspicious_time_ranges?: Array<[number, number]>;
     evidence_summary?: string;
   };
   fusion?: {
     label: string;
-    confidence: number;
+    confidence?: number;
     explanation: string;
   };
-  financial?: FinancialAnalysis;
+  financial?: FinancialAnalysis | null;
+  transcript?: {
+    status?: string;
+    text?: string;
+    detail?: string;
+  };
+  notes?: string[];
 }
 
 export interface SettingsData {

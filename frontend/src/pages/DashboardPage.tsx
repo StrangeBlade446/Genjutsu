@@ -1,27 +1,26 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
 import {
   Shield,
   ShieldAlert,
   ShieldCheck,
   Radio,
   FileSearch,
-  Zap,
   Activity,
   Cpu,
   Monitor,
   Volume2,
-  HardDrive,
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
   ExternalLink,
   Play,
   Square,
   RefreshCw,
   AppWindow,
   ArrowRight,
-  Server,
+  Video,
+  MessageSquare,
+  Lock,
 } from "lucide-react";
 import {
   SystemStatus,
@@ -35,6 +34,9 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card, CardHeader, CardTitle, CardDescription } from "../components/ui/Card";
 import { Dialog } from "../components/ui/Dialog";
+import { AlertBanner } from "../components/ui/AlertBanner";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Select } from "../components/ui/Select";
 
 interface DashboardPageProps {
   status: SystemStatus | null;
@@ -43,6 +45,21 @@ interface DashboardPageProps {
   isConnected: boolean;
   onRefresh: () => void;
 }
+
+interface AppIntegration {
+  name: string;
+  category: "Video Conferencing" | "Enterprise Messaging" | "Browser Session";
+  matchPattern: RegExp;
+}
+
+const SUPPORTED_APPS: AppIntegration[] = [
+  { name: "Zoom", category: "Video Conferencing", matchPattern: /zoom/i },
+  { name: "Microsoft Teams", category: "Video Conferencing", matchPattern: /teams/i },
+  { name: "Slack", category: "Enterprise Messaging", matchPattern: /slack/i },
+  { name: "Google Meet", category: "Video Conferencing", matchPattern: /meet/i },
+  { name: "Webex", category: "Video Conferencing", matchPattern: /webex/i },
+  { name: "Chrome / Edge Browser", category: "Browser Session", matchPattern: /chrome|edge|firefox|browser/i },
+];
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   status,
@@ -102,22 +119,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     <div className="space-y-6">
       {/* Offline / Reconnecting Banner */}
       {!isConnected && (
-        <div className="p-3.5 rounded-xl bg-rose-950/40 border border-rose-500/50 text-rose-300 text-xs font-mono flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>
-              Trustwire backend core offline at 127.0.0.1:8765. Real-time inference paused.
-            </span>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={onRefresh}
-            leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-          >
-            Retry Connection
-          </Button>
-        </div>
+        <AlertBanner
+          variant="danger"
+          title="Trustwire Backend Core Offline"
+          message="Local daemon is unreachable at 127.0.0.1:8765. Verify that launch.py is running. Live capture, neural inference, and event storage are paused."
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onRefresh}
+              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+            >
+              Retry Connection
+            </Button>
+          }
+        />
       )}
 
       {/* Hero Protection Posture Banner */}
@@ -131,19 +147,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-[11px] font-mono text-slate-400">
-                Local-Only Air-Gap
+                100% On-Device Air-Gap
               </span>
             </div>
 
             <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
               {isMonitoring ? (
                 <>
-                  <ShieldCheck className="w-7 h-7 text-emerald-400" />
+                  <ShieldCheck className="w-7 h-7 text-emerald-400 shrink-0" />
                   <span>Autonomous Shield Active</span>
                 </>
               ) : (
                 <>
-                  <Shield className="w-7 h-7 text-slate-400" />
+                  <Shield className="w-7 h-7 text-slate-400 shrink-0" />
                   <span>Defense Shield on Standby</span>
                 </>
               )}
@@ -151,7 +167,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
             <p className="text-xs font-sans text-slate-300 leading-relaxed">
               {isMonitoring
-                ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Analyzing communication media for neural vocoder synthesis, GAN boundary warping, and financial coercion vectors."
+                ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Trustwire is analyzing communications for synthetic voice cloning, face manipulation artifacts, and urgent financial coercion."
                 : "Continuous protection is paused. Engage the Live Sentinel to begin real-time optical frame analysis and audio loopback verification on financial communications."}
             </p>
           </div>
@@ -195,9 +211,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {actionError && (
-          <div className="mt-4 p-3 rounded-lg bg-rose-950/60 border border-rose-500/50 text-xs font-mono text-rose-300 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            <span>{actionError}</span>
+          <div className="mt-4">
+            <AlertBanner
+              variant="danger"
+              title="Capture Operation Failed"
+              message={actionError}
+              onDismiss={() => setActionError(null)}
+            />
           </div>
         )}
       </div>
@@ -275,7 +295,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               ? "NORMAL"
               : "STANDBY"
           }
-          subValue="Compounding Multiplier"
+          subValue="Compounding Risk Model"
           badge={
             financialStatus === "danger"
               ? "DANGER"
@@ -322,48 +342,48 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   Threat Severity Breakdown
                 </CardTitle>
                 <CardDescription>
-                  Cumulative incidents logged during the active session.
+                  Cumulative security incidents detected during this session.
                 </CardDescription>
               </div>
             </CardHeader>
 
             <div className="grid grid-cols-3 gap-2.5 my-3">
-              <div className="p-3 rounded-lg bg-rose-950/25 border border-rose-500/30 text-center">
-                <div className="text-[10px] font-mono text-rose-300 uppercase">
+              <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/30 text-center">
+                <div className="text-[10px] font-mono text-rose-300 uppercase tracking-wider">
                   Critical
                 </div>
-                <div className="text-2xl font-bold font-mono text-rose-400 mt-1">
+                <div className="text-2xl font-bold font-mono text-rose-400 mt-1 tabular-nums">
                   {criticalCount}
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-amber-950/25 border border-amber-500/30 text-center">
-                <div className="text-[10px] font-mono text-amber-300 uppercase">
+              <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/30 text-center">
+                <div className="text-[10px] font-mono text-amber-300 uppercase tracking-wider">
                   Caution
                 </div>
-                <div className="text-2xl font-bold font-mono text-amber-300 mt-1">
+                <div className="text-2xl font-bold font-mono text-amber-300 mt-1 tabular-nums">
                   {cautionCount}
                 </div>
               </div>
 
-              <div className="p-3 rounded-lg bg-slate-900 border border-white/5 text-center">
-                <div className="text-[10px] font-mono text-slate-400 uppercase">
+              <div className="p-3 rounded-xl bg-slate-900 border border-white/5 text-center">
+                <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
                   Info
                 </div>
-                <div className="text-2xl font-bold font-mono text-slate-300 mt-1">
+                <div className="text-2xl font-bold font-mono text-slate-300 mt-1 tabular-nums">
                   {infoCount}
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Trustwire evaluates threat probability using non-linear compounding logic. Alerts are triggered only when visual, acoustic, or semantic indicators exceed confidence thresholds.
+            <p className="text-xs text-slate-400 leading-relaxed font-sans">
+              Trustwire evaluates threat probability using multi-factor compounding logic. Alerts trigger only when visual, acoustic, or transcript indicators exceed deterministic thresholds.
             </p>
           </div>
 
           <div className="pt-4 border-t border-white/5 flex items-center justify-between">
             <span className="text-[11px] font-mono text-slate-500">
-              {alerts.length} total events in SQLite
+              {alerts.length} total events recorded
             </span>
             <Link
               to="/history"
@@ -375,17 +395,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </Card>
 
-        {/* Capture Sources & Connected Applications */}
+        {/* Supported Communications & Monitored Targets */}
         <Card className="lg:col-span-2 flex flex-col justify-between">
           <div>
             <CardHeader>
               <div>
                 <CardTitle>
                   <AppWindow className="w-4 h-4 text-cyan-400" />
-                  Monitored Windows & Applications
+                  Protected Applications & Targets
                 </CardTitle>
                 <CardDescription>
-                  Available communication clients and displays enumerated via Windows API.
+                  Real-time status of supported financial and communication platforms.
                 </CardDescription>
               </div>
               <Button
@@ -394,64 +414,77 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 onClick={onRefresh}
                 leftIcon={<RefreshCw className="w-3 h-3" />}
               >
-                Scan
+                Refresh
               </Button>
             </CardHeader>
 
-            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {sources.length === 0 ? (
-                <div className="p-6 text-center text-xs font-mono text-slate-500">
-                  No active application windows detected. Primary display will be used as default.
-                </div>
-              ) : (
-                sources.slice(0, 6).map((src) => {
-                  const isCurrent =
-                    status?.monitoring?.source_id === src.id ||
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
+              {SUPPORTED_APPS.map((app) => {
+                // Check if any active source window matches this app
+                const matchingSource = sources.find((s) =>
+                  app.matchPattern.test(s.name || s.title || "")
+                );
+                const isCurrentMonitoring =
+                  isMonitoring &&
+                  matchingSource &&
+                  (status?.monitoring?.source_id === matchingSource.id ||
                     (typeof status?.monitoring?.source === "object" &&
-                      status?.monitoring?.source?.id === src.id);
+                      status?.monitoring?.source?.id === matchingSource.id));
 
-                  return (
-                    <div
-                      key={src.id}
-                      className={`p-2.5 rounded-lg border flex items-center justify-between text-xs font-mono transition-colors ${
-                        isCurrent
-                          ? "bg-cyan-500/10 border-cyan-500/40 text-cyan-300"
-                          : "bg-slate-950/40 border-white/5 text-slate-300 hover:border-white/10"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 truncate max-w-md">
-                        {src.kind === "window" ? (
-                          <AppWindow className="w-4 h-4 text-slate-400 shrink-0" />
+                return (
+                  <div
+                    key={app.name}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                      isCurrentMonitoring
+                        ? "bg-cyan-500/10 border-cyan-500/35"
+                        : matchingSource
+                        ? "bg-slate-900/80 border-white/10"
+                        : "bg-slate-950/40 border-white/5 opacity-75"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 truncate max-w-[180px]">
+                      <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300 shrink-0">
+                        {app.category === "Video Conferencing" ? (
+                          <Video className="w-3.5 h-3.5" />
                         ) : (
-                          <Monitor className="w-4 h-4 text-slate-400 shrink-0" />
+                          <MessageSquare className="w-3.5 h-3.5" />
                         )}
-                        <span className="truncate">{src.name}</span>
                       </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        {src.width && src.height && (
-                          <span className="text-[10px] text-slate-500 hidden sm:inline">
-                            {src.width}x{src.height}
-                          </span>
-                        )}
-                        <Badge
-                          variant={isCurrent ? "safe" : "neutral"}
-                          size="sm"
-                        >
-                          {isCurrent ? "Active Source" : src.kind || "Ready"}
-                        </Badge>
+                      <div className="truncate">
+                        <div className="font-semibold text-slate-200 truncate">
+                          {app.name}
+                        </div>
+                        <div className="text-[10px] text-slate-400 font-mono">
+                          {app.category}
+                        </div>
                       </div>
                     </div>
-                  );
-                })
-              )}
+
+                    <div className="shrink-0">
+                      {isCurrentMonitoring ? (
+                        <Badge variant="safe" size="sm" dot pulsing>
+                          Active
+                        </Badge>
+                      ) : matchingSource ? (
+                        <Badge variant="info" size="sm" dot>
+                          Ready
+                        </Badge>
+                      ) : (
+                        <Badge variant="neutral" size="sm">
+                          Standby
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <div className="pt-4 border-t border-white/5 flex items-center justify-between text-xs font-mono text-slate-400">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              WASAPI Loopback Audio Driver Ready
+              WASAPI Loopback Audio Driver Active
             </span>
             <Link
               to="/monitor"
@@ -486,19 +519,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </CardHeader>
 
         {alerts.length === 0 ? (
-          <div className="py-12 flex flex-col items-center justify-center text-center font-mono text-xs text-slate-500">
-            <CheckCircle className="w-8 h-8 text-emerald-500/40 mb-2" />
-            <div className="text-slate-300 font-medium">ZERO INCIDENTS DETECTED</div>
-            <div className="text-[11px] text-slate-500 mt-1 max-w-sm">
-              All monitored optical frames, audio waveforms, and speech transcripts adhere to authentic baseline parameters.
-            </div>
-          </div>
+          <EmptyState
+            icon={<CheckCircle2 className="w-8 h-8 text-emerald-400" />}
+            title="Zero Integrity Incidents Detected"
+            description="All sampled optical frames, audio waveforms, and speech transcript segments comply with authentic baseline parameters."
+          />
         ) : (
           <div className="divide-y divide-white/5">
             {alerts.slice(0, 5).map((a, idx) => (
               <div
                 key={idx}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans hover:bg-white/[0.02] px-2 rounded transition-colors"
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans hover:bg-white/[0.02] px-2 rounded-xl transition-colors"
               >
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5">
@@ -544,7 +575,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         isOpen={isConsentOpen}
         onClose={() => setIsConsentOpen(false)}
         title="Authorize Capture & Defense Sentinel"
-        description="Review privacy boundaries and select the application source to monitor."
+        description="Review privacy boundaries and choose the display or window source to inspect."
         footer={
           <>
             <Button
@@ -565,29 +596,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         }
       >
         <div className="space-y-4">
-          <div className="p-3 rounded-lg bg-slate-950 border border-white/10 text-xs font-sans text-slate-300 leading-relaxed">
-            <span className="text-white font-semibold block mb-1">
+          <div className="p-3.5 rounded-xl bg-slate-950 border border-white/10 text-xs font-sans text-slate-300 leading-relaxed">
+            <span className="text-white font-semibold flex items-center gap-1.5 mb-1">
+              <Lock className="w-3.5 h-3.5 text-cyan-400" />
               Zero-Cloud Privacy Guarantee:
             </span>
-            Trustwire samples screen pixels and Windows WASAPI speaker loopback audio purely on-device. Diagnostic artifacts expire from memory and disk within 15 minutes. No media is ever transmitted over the network.
+            Trustwire captures screen frames and Windows WASAPI speaker loopback audio purely on-device. Diagnostic artifacts expire from memory and disk within 15 minutes. No media or telemetry is ever transmitted externally.
           </div>
 
-          <div>
-            <label className="block text-xs font-mono text-slate-300 uppercase mb-1.5">
-              Select Capture Source:
-            </label>
-            <select
-              value={selectedSourceId}
-              onChange={(e) => setSelectedSourceId(e.target.value)}
-              className="w-full bg-slate-950 border border-white/15 rounded-lg px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400 transition-colors"
-            >
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            label="Capture Target (Display / Application Window)"
+            description="Select which application or desktop screen the Sentinel should monitor."
+            value={selectedSourceId}
+            onChange={(e) => setSelectedSourceId(e.target.value)}
+            options={sources.map((s) => ({
+              value: s.id,
+              label: `${s.name}${s.width ? ` (${s.width}x${s.height})` : ""}`,
+            }))}
+          />
         </div>
       </Dialog>
     </div>
