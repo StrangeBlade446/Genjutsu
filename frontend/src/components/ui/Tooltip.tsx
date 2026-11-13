@@ -56,7 +56,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.1 }}
-            className={`absolute z-50 pointer-events-none px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/15 text-[11px] font-sans text-slate-200 shadow-xl whitespace-normal max-w-xs leading-normal ${sideClasses} ${className}`}
+            className={`absolute z-50 pointer-events-none px-3 py-1.5 rounded-xl bg-[#17191D] border border-black/10 text-[11px] font-sans text-white shadow-xl whitespace-normal max-w-xs leading-normal ${sideClasses} ${className}`}
           >
             {content}
           </motion.div>

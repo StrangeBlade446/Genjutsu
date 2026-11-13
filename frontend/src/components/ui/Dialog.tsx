@@ -61,7 +61,7 @@ export const Dialog: React.FC<DialogProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#17191D]/35 backdrop-blur-sm"
           />
 
           {/* Modal Panel */}
@@ -71,19 +71,19 @@ export const Dialog: React.FC<DialogProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.15 }}
-            className={`relative w-full ${maxWidthClasses[maxWidth]} bg-slate-900/95 border border-white/15 rounded-2xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[90vh]`}
+            className={`relative w-full ${maxWidthClasses[maxWidth]} bg-white border border-[#E4E7EC] rounded-3xl shadow-2xl overflow-hidden z-10 flex flex-col max-h-[90vh]`}
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-slate-950/40">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#F2F4F7] bg-[#F8F9FA]/80">
               <div>
                 <h2
                   id="dialog-title"
-                  className="text-base font-semibold text-white font-sans"
+                  className="text-base font-bold text-[#17191D] font-sans"
                 >
                   {title}
                 </h2>
                 {description && (
-                  <p className="text-xs text-slate-400 font-sans mt-0.5">
+                  <p className="text-xs text-[#667085] font-sans mt-0.5">
                     {description}
                   </p>
                 )}
@@ -91,20 +91,20 @@ export const Dialog: React.FC<DialogProps> = ({
               <button
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-xl text-[#667085] hover:text-[#17191D] hover:bg-white transition-colors border border-transparent hover:border-[#E4E7EC]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Content */}
-            <div className="px-6 py-5 overflow-y-auto space-y-4 font-sans text-xs text-slate-300">
+            <div className="px-6 py-5 overflow-y-auto space-y-4 font-sans text-xs text-[#17191D]">
               {children}
             </div>
 
             {/* Footer */}
             {footer && (
-              <div className="flex items-center justify-end gap-3 px-6 py-3.5 border-t border-white/10 bg-slate-950/60">
+              <div className="flex items-center justify-end gap-3 px-6 py-3.5 border-t border-[#F2F4F7] bg-[#F8F9FA]">
                 {footer}
               </div>
             )}

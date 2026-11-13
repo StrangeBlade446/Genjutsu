@@ -20,22 +20,22 @@ export interface ButtonProps
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-600 text-slate-950 font-semibold shadow-sm focus-visible:ring-cyan-400 border border-transparent",
+    "bg-[#17191D] hover:bg-[#C52B3A] active:bg-[#991B24] text-white font-semibold shadow-sm focus-visible:ring-[#C52B3A] border border-transparent",
   danger:
-    "bg-rose-500/15 hover:bg-rose-500/25 active:bg-rose-500/35 text-rose-300 border border-rose-500/35 focus-visible:ring-rose-400",
+    "bg-[#C52B3A]/10 hover:bg-[#C52B3A]/20 active:bg-[#C52B3A]/30 text-[#C52B3A] border border-[#C52B3A]/30 focus-visible:ring-[#C52B3A]",
   secondary:
-    "bg-slate-800/80 hover:bg-slate-700/80 active:bg-slate-800 text-slate-200 border border-slate-700/50 focus-visible:ring-slate-400",
+    "bg-white hover:bg-[#F8F9FA] active:bg-[#F2F4F7] text-[#17191D] border border-[#E4E7EC] hover:border-[#AEB8C3] shadow-sm focus-visible:ring-[#17191D]",
   outline:
-    "bg-transparent hover:bg-white/5 active:bg-white/10 text-slate-300 border border-white/15 hover:border-white/30 focus-visible:ring-slate-400",
+    "bg-transparent hover:bg-black/5 active:bg-black/10 text-[#17191D] border border-[#E4E7EC] hover:border-[#AEB8C3] focus-visible:ring-[#17191D]",
   ghost:
-    "bg-transparent hover:bg-white/5 active:bg-white/10 text-slate-400 hover:text-white focus-visible:ring-slate-400 border border-transparent",
+    "bg-transparent hover:bg-black/5 active:bg-black/10 text-[#667085] hover:text-[#17191D] focus-visible:ring-[#17191D] border border-transparent",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
   sm: "text-xs px-2.5 py-1.5 rounded-lg gap-1.5",
-  md: "text-xs px-4 py-2 rounded-lg gap-2",
-  lg: "text-sm px-5 py-2.5 rounded-xl gap-2.5 font-medium",
-  icon: "p-2 rounded-lg",
+  md: "text-xs px-4 py-2 rounded-xl gap-2 font-medium",
+  lg: "text-sm px-5 py-2.5 rounded-xl gap-2.5 font-semibold",
+  icon: "p-2 rounded-xl",
 };
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
@@ -57,7 +57,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         disabled={disabled || isLoading}
-        className={`inline-flex items-center justify-center font-sans tracking-wide transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 select-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
+        className={`inline-flex items-center justify-center font-sans tracking-wide transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white select-none ${variantClasses[variant]} ${sizeClasses[size]} ${className}`}
         {...props}
       >
         {isLoading ? (

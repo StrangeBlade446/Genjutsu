@@ -4,82 +4,85 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     --font-sans: "Sora", "Inter", "Segoe UI", -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", "IBM Plex Mono", Consolas, monospace;
+    --bg-primary: #F8F9FA;
+    --bg-surface: #FFFFFF;
+    --text-primary: #17191D;
+    --text-secondary: #667085;
+    --accent-crimson: #C52B3A;
+    --accent-silver: #AEB8C3;
   }
 
   body {
-    @apply bg-ink text-slate-100 font-sans antialiased selection:bg-cyan-500 selection:text-black;
+    background-color: #F8F9FA;
+    color: #17191D;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
-    background-color: #070A0F;
   }
 
-  /* Custom Clean Scrollbar */
+  /* Custom Clean Minimalist Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #070A0F;
+    background: #F8F9FA;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1E293B;
+    background: #D0D5DD;
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #98A2B3;
   }
 
-  /* Accessible focus indicators across the application */
+  /* Accessible focus indicators */
   :focus-visible {
-    outline: 2px solid #00D8F6;
+    outline: 2px solid #C52B3A;
     outline-offset: 2px;
   }
 }
 
 @layer utilities {
-  .bg-grid-cyber {
-    background-size: 32px 32px;
-    background-image: 
-      linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  }
-
-  /* Restrained, crisp surfaces */
+  /* Restrained, crisp bright surfaces */
   .surface-panel {
-    background: #0B0F17;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #FFFFFF;
+    border: 1px solid #E4E7EC;
   }
 
   .surface-card {
-    background: #101722;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: #FFFFFF;
+    border: 1px solid #E4E7EC;
+    box-shadow: 0 1px 3px 0 rgba(23, 25, 29, 0.04);
   }
 
   .surface-subtle {
-    background: #0B0F17;
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: #F8F9FA;
+    border: 1px solid #E4E7EC;
   }
 
   .surface-overlay {
-    background: #162032;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #FFFFFF;
+    border: 1px solid #D0D5DD;
+    box-shadow: 0 20px 25px -5px rgba(23, 25, 29, 0.1), 0 8px 10px -6px rgba(23, 25, 29, 0.1);
   }
 
-  /* Retain glass-panel alias with restrained backdrop */
+  /* Frosted Glass Panel */
   .glass-panel {
-    background: rgba(11, 16, 23, 0.92);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid #E4E7EC;
   }
 
   .glass-panel-subtle {
-    background: rgba(16, 23, 34, 0.85);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(248, 249, 250, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid #E4E7EC;
   }
 
   .hud-corner {
@@ -96,14 +99,14 @@
   .hud-corner::before {
     top: 0;
     left: 0;
-    border-top: 2px solid #00D8F6;
-    border-left: 2px solid #00D8F6;
+    border-top: 2px solid #C52B3A;
+    border-left: 2px solid #C52B3A;
   }
   .hud-corner::after {
     bottom: 0;
     right: 0;
-    border-bottom: 2px solid #00D8F6;
-    border-right: 2px solid #00D8F6;
+    border-bottom: 2px solid #C52B3A;
+    border-right: 2px solid #C52B3A;
   }
 }
 

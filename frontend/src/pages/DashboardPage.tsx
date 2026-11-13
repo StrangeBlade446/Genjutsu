@@ -137,37 +137,37 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       )}
 
       {/* Hero Protection Posture Banner */}
-      <div className="glass-panel p-5 lg:p-6 rounded-2xl border border-white/10 relative overflow-hidden">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-[#E4E7EC] shadow-genjutsu relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#C52B3A] flex items-center gap-1.5 font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#C52B3A]" />
                 Security Command Dashboard
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[#AEB8C3]">•</span>
+              <span className="text-[11px] font-mono text-[#667085]">
                 100% On-Device Air-Gap
               </span>
             </div>
 
-            <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold font-sans tracking-tight text-[#17191D] flex items-center gap-2.5">
               {isMonitoring ? (
                 <>
-                  <ShieldCheck className="w-7 h-7 text-emerald-400 shrink-0" />
+                  <ShieldCheck className="w-7 h-7 text-[#10B981] shrink-0" />
                   <span>Autonomous Shield Active</span>
                 </>
               ) : (
                 <>
-                  <Shield className="w-7 h-7 text-slate-400 shrink-0" />
+                  <Shield className="w-7 h-7 text-[#AEB8C3] shrink-0" />
                   <span>Defense Shield on Standby</span>
                 </>
               )}
             </h1>
 
-            <p className="text-xs font-sans text-slate-300 leading-relaxed">
+            <p className="text-xs font-sans text-[#667085] leading-relaxed">
               {isMonitoring
-                ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Trustwire is analyzing communications for synthetic voice cloning, face manipulation artifacts, and urgent financial coercion."
+                ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Genjutsu is analyzing communications for synthetic voice cloning, face manipulation artifacts, and urgent financial coercion."
                 : "Continuous protection is paused. Engage the Live Sentinel to begin real-time optical frame analysis and audio loopback verification on financial communications."}
             </p>
           </div>
@@ -338,7 +338,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <CardHeader>
               <div>
                 <CardTitle>
-                  <Activity className="w-4 h-4 text-cyan-400" />
+                  <Activity className="w-4 h-4 text-[#C52B3A]" />
                   Threat Severity Breakdown
                 </CardTitle>
                 <CardDescription>
@@ -348,46 +348,46 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </CardHeader>
 
             <div className="grid grid-cols-3 gap-2.5 my-3">
-              <div className="p-3 rounded-xl bg-rose-950/20 border border-rose-500/30 text-center">
-                <div className="text-[10px] font-mono text-rose-300 uppercase tracking-wider">
+              <div className="p-3 rounded-2xl bg-[#FEF2F2] border border-[#C52B3A]/20 text-center">
+                <div className="text-[10px] font-mono text-[#C52B3A] uppercase tracking-wider font-bold">
                   Critical
                 </div>
-                <div className="text-2xl font-bold font-mono text-rose-400 mt-1 tabular-nums">
+                <div className="text-2xl font-bold font-mono text-[#991B1B] mt-1 tabular-nums">
                   {criticalCount}
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-amber-950/20 border border-amber-500/30 text-center">
-                <div className="text-[10px] font-mono text-amber-300 uppercase tracking-wider">
+              <div className="p-3 rounded-2xl bg-[#FFFBEB] border border-[#F59E0B]/20 text-center">
+                <div className="text-[10px] font-mono text-[#B45309] uppercase tracking-wider font-bold">
                   Caution
                 </div>
-                <div className="text-2xl font-bold font-mono text-amber-300 mt-1 tabular-nums">
+                <div className="text-2xl font-bold font-mono text-[#92400E] mt-1 tabular-nums">
                   {cautionCount}
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-900 border border-white/5 text-center">
-                <div className="text-[10px] font-mono text-slate-400 uppercase tracking-wider">
+              <div className="p-3 rounded-2xl bg-[#F8F9FA] border border-[#E4E7EC] text-center">
+                <div className="text-[10px] font-mono text-[#667085] uppercase tracking-wider font-semibold">
                   Info
                 </div>
-                <div className="text-2xl font-bold font-mono text-slate-300 mt-1 tabular-nums">
+                <div className="text-2xl font-bold font-mono text-[#17191D] mt-1 tabular-nums">
                   {infoCount}
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-slate-400 leading-relaxed font-sans">
-              Trustwire evaluates threat probability using multi-factor compounding logic. Alerts trigger only when visual, acoustic, or transcript indicators exceed deterministic thresholds.
+            <p className="text-xs text-[#667085] leading-relaxed font-sans">
+              Genjutsu evaluates threat probability using multi-factor compounding logic. Alerts trigger only when visual, acoustic, or transcript indicators exceed deterministic thresholds.
             </p>
           </div>
 
-          <div className="pt-4 border-t border-white/5 flex items-center justify-between">
-            <span className="text-[11px] font-mono text-slate-500">
+          <div className="pt-4 border-t border-[#F2F4F7] flex items-center justify-between">
+            <span className="text-[11px] font-mono text-[#667085]">
               {alerts.length} total events recorded
             </span>
             <Link
               to="/history"
-              className="text-xs font-mono text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium"
+              className="text-xs font-mono text-[#C52B3A] hover:text-[#991B24] flex items-center gap-1 font-semibold"
             >
               <span>View Audit Log</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -401,7 +401,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <CardHeader>
               <div>
                 <CardTitle>
-                  <AppWindow className="w-4 h-4 text-cyan-400" />
+                  <AppWindow className="w-4 h-4 text-[#C52B3A]" />
                   Protected Applications & Targets
                 </CardTitle>
                 <CardDescription>
@@ -434,27 +434,27 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 return (
                   <div
                     key={app.name}
-                    className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                    className={`p-2.5 rounded-2xl border flex items-center justify-between text-xs transition-colors ${
                       isCurrentMonitoring
-                        ? "bg-cyan-500/10 border-cyan-500/35"
+                        ? "bg-[#C52B3A]/5 border-[#C52B3A]/30"
                         : matchingSource
-                        ? "bg-slate-900/80 border-white/10"
-                        : "bg-slate-950/40 border-white/5 opacity-75"
+                        ? "bg-[#F8F9FA] border-[#E4E7EC]"
+                        : "bg-[#F8F9FA]/50 border-[#E4E7EC]/40 opacity-70"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 truncate max-w-[180px]">
-                      <div className="p-1.5 rounded-lg bg-slate-800 text-slate-300 shrink-0">
+                      <div className="p-1.5 rounded-xl bg-white border border-[#E4E7EC] text-[#17191D] shrink-0">
                         {app.category === "Video Conferencing" ? (
-                          <Video className="w-3.5 h-3.5" />
+                          <Video className="w-3.5 h-3.5 text-[#C52B3A]" />
                         ) : (
-                          <MessageSquare className="w-3.5 h-3.5" />
+                          <MessageSquare className="w-3.5 h-3.5 text-[#17191D]" />
                         )}
                       </div>
                       <div className="truncate">
-                        <div className="font-semibold text-slate-200 truncate">
+                        <div className="font-semibold text-[#17191D] truncate">
                           {app.name}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
+                        <div className="text-[10px] text-[#667085] font-mono">
                           {app.category}
                         </div>
                       </div>
@@ -481,14 +481,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/5 flex items-center justify-between text-xs font-mono text-slate-400">
+          <div className="pt-4 border-t border-[#F2F4F7] flex items-center justify-between text-xs font-mono text-[#667085]">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span className="w-2 h-2 rounded-full bg-[#10B981]" />
               WASAPI Loopback Audio Driver Active
             </span>
             <Link
               to="/monitor"
-              className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+              className="text-[#C52B3A] hover:text-[#991B24] flex items-center gap-1 font-semibold"
             >
               <span>Sentinel HUD</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -502,7 +502,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <CardHeader>
           <div>
             <CardTitle>
-              <ShieldAlert className="w-4 h-4 text-rose-400" />
+              <ShieldAlert className="w-4 h-4 text-[#C52B3A]" />
               Recent Forensic & Fraud Incidents
             </CardTitle>
             <CardDescription>
@@ -511,7 +511,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
           <Link
             to="/history"
-            className="text-xs font-mono text-slate-400 hover:text-white flex items-center gap-1"
+            className="text-xs font-mono text-[#667085] hover:text-[#17191D] flex items-center gap-1 font-semibold"
           >
             <span>Full History</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -520,16 +520,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
         {alerts.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 className="w-8 h-8 text-emerald-400" />}
+            icon={<CheckCircle2 className="w-8 h-8 text-[#10B981]" />}
             title="Zero Integrity Incidents Detected"
             description="All sampled optical frames, audio waveforms, and speech transcript segments comply with authentic baseline parameters."
           />
         ) : (
-          <div className="divide-y divide-white/5">
+          <div className="divide-y divide-[#F2F4F7]">
             {alerts.slice(0, 5).map((a, idx) => (
               <div
                 key={idx}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans hover:bg-white/[0.02] px-2 rounded-xl transition-colors"
+                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans hover:bg-[#F8F9FA] px-2 rounded-xl transition-colors"
               >
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5">
@@ -547,18 +547,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     </Badge>
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-white font-sans">
+                    <h4 className="text-xs font-bold text-[#17191D] font-sans">
                       {a.title}
                     </h4>
-                    <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    <p className="text-[11px] text-[#667085] mt-0.5 leading-snug">
                       {a.message}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0 font-mono text-[10px] text-slate-500 self-end sm:self-center">
+                <div className="flex items-center gap-3 shrink-0 font-mono text-[10px] text-[#667085] self-end sm:self-center">
                   {a.category && (
-                    <span className="px-1.5 py-0.5 rounded bg-slate-900 border border-white/5 text-slate-400">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F2F4F7] border border-[#E4E7EC] text-[#17191D] font-semibold">
                       {a.category}
                     </span>
                   )}
@@ -596,12 +596,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         }
       >
         <div className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-white/10 text-xs font-sans text-slate-300 leading-relaxed">
-            <span className="text-white font-semibold flex items-center gap-1.5 mb-1">
-              <Lock className="w-3.5 h-3.5 text-cyan-400" />
+          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E4E7EC] text-xs font-sans text-[#667085] leading-relaxed">
+            <span className="text-[#17191D] font-bold flex items-center gap-1.5 mb-1">
+              <Lock className="w-3.5 h-3.5 text-[#C52B3A]" />
               Zero-Cloud Privacy Guarantee:
             </span>
-            Trustwire captures screen frames and Windows WASAPI speaker loopback audio purely on-device. Diagnostic artifacts expire from memory and disk within 15 minutes. No media or telemetry is ever transmitted externally.
+            Genjutsu captures screen frames and Windows WASAPI speaker loopback audio purely on-device. Diagnostic artifacts expire from memory and disk within 15 minutes. No media or telemetry is ever transmitted externally.
           </div>
 
           <Select

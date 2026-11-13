@@ -17,24 +17,24 @@ const variantStyles: Record<
   { container: string; icon: React.ReactNode; title: string }
 > = {
   info: {
-    container: "bg-cyan-950/30 border-cyan-500/30 text-cyan-200",
-    icon: <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />,
-    title: "text-cyan-300",
+    container: "bg-white border-[#E4E7EC] text-[#17191D] shadow-sm",
+    icon: <Info className="w-4 h-4 text-[#17191D] shrink-0 mt-0.5" />,
+    title: "text-[#17191D]",
   },
   warning: {
-    container: "bg-amber-950/30 border-amber-500/30 text-amber-200",
-    icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />,
-    title: "text-amber-300",
+    container: "bg-[#FFFBEB] border-[#F59E0B]/30 text-[#92400E] shadow-sm",
+    icon: <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />,
+    title: "text-[#B45309]",
   },
   danger: {
-    container: "bg-rose-950/30 border-rose-500/40 text-rose-200",
-    icon: <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />,
-    title: "text-rose-300",
+    container: "bg-[#FEF2F2] border-[#C52B3A]/30 text-[#991B1B] shadow-sm",
+    icon: <AlertOctagon className="w-4 h-4 text-[#C52B3A] shrink-0 mt-0.5" />,
+    title: "text-[#C52B3A]",
   },
   success: {
-    container: "bg-emerald-950/30 border-emerald-500/30 text-emerald-200",
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />,
-    title: "text-emerald-300",
+    container: "bg-[#ECFDF5] border-[#10B981]/30 text-[#065F46] shadow-sm",
+    icon: <CheckCircle2 className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />,
+    title: "text-[#0E7A53]",
   },
 };
 
@@ -51,13 +51,13 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   return (
     <div
       role="alert"
-      className={`p-3.5 rounded-xl border text-xs font-sans flex items-start justify-between gap-3 ${cfg.container} ${className}`}
+      className={`p-3.5 rounded-2xl border text-xs font-sans flex items-start justify-between gap-3 ${cfg.container} ${className}`}
     >
       <div className="flex items-start gap-2.5 flex-1">
         {cfg.icon}
         <div className="space-y-0.5 flex-1">
-          {title && <h5 className={`font-semibold font-sans ${cfg.title}`}>{title}</h5>}
-          <div className="text-slate-300 leading-relaxed font-sans">{message}</div>
+          {title && <h5 className={`font-bold font-sans ${cfg.title}`}>{title}</h5>}
+          <div className="text-current leading-relaxed font-sans">{message}</div>
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
@@ -66,7 +66,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
           <button
             onClick={onDismiss}
             aria-label="Dismiss banner"
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1 rounded-lg text-[#667085] hover:text-[#17191D] hover:bg-black/5 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
+import { CircularNav } from "./components/CircularNav";
+import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
-import { CinematicLoader } from "./components/CinematicLoader";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
 import { CaptureSource, fetchCaptureSources } from "./services/api";
 
-// Lazy-loaded routes for optimal startup performance and code splitting
+// Code-split application pages
 const LandingPage = lazy(() =>
   import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
 );
@@ -29,11 +30,12 @@ const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
 
-export const App: React.FC = () => {
+const AppContent: React.FC = () => {
+  const navigate = useNavigate();
   const [hasCalibrated, setHasCalibrated] = useState<boolean>(() => {
-    // Check session storage to avoid repeating the initial splash within the same session
-    return sessionStorage.getItem("trustwire_calibrated") === "true";
+    return sessionStorage.getItem("genjutsu_calibrated") === "true";
   });
+  const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
 
   const {
     status,
@@ -65,152 +67,188 @@ export const App: React.FC = () => {
   }, [isConnected]);
 
   const handleCalibrationComplete = () => {
-    sessionStorage.setItem("trustwire_calibrated", "true");
+    sessionStorage.setItem("genjutsu_calibrated", "true");
     setHasCalibrated(true);
   };
 
+  const handleNavigateWithEye = (targetPath: string) => {
+    setPendingNavTarget(targetPath);
+  };
+
+  const handleNavTransitionComplete = () => {
+    if (pendingNavTarget) {
+      navigate(pendingNavTarget);
+      setPendingNavTarget(null);
+    }
+  };
+
   return (
-    <BrowserRouter>
-      {/* Cinematic Startup Calibration Screen */}
+    <div className="min-h-screen bg-[#F8F9FA] text-[#17191D] flex flex-col relative selection:bg-[#C52B3A] selection:text-white">
+      {/* 1. INITIAL CINEMATIC EYE CALIBRATION */}
       {!hasCalibrated && (
-        <CinematicLoader onComplete={handleCalibrationComplete} />
+        <GenjutsuEyeLoader
+          onComplete={handleCalibrationComplete}
+          isInitialLaunch={true}
+          minDurationMs={1300}
+        />
       )}
 
-      <div className="min-h-screen bg-ink text-slate-100 flex flex-col relative selection:bg-cyan-500 selection:text-black">
-        {/* Global Navbar */}
-        <Navbar
-          status={status}
-          isConnected={isConnected}
-          onRefresh={() => {
-            refreshStatus();
-            loadSources();
-          }}
+      {/* 2. FAST EYE TRANSITION LOADER ON ROUTE SWITCH */}
+      {pendingNavTarget && (
+        <GenjutsuEyeLoader
+          onComplete={handleNavTransitionComplete}
+          isInitialLaunch={false}
+          minDurationMs={600}
         />
+      )}
 
-        {/* Floating Real-Time Alert Toast */}
-        <AlertToastOverlay
-          alert={activeAlertToast}
-          onDismiss={dismissToast}
-          soundEnabled={!Boolean(status?.alerts_mute)}
-        />
+      {/* 3. CIRCULAR EXPANDABLE NAVIGATION (LEFT VIEWPORT EDGE) */}
+      <CircularNav
+        onNavigateWithEye={handleNavigateWithEye}
+        isConnected={isConnected}
+      />
 
-        {/* Main Content Area with Suspense boundary */}
-        <main
-          role="main"
-          className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"
+      {/* 4. GLOBAL TOP NAVBAR */}
+      <Navbar
+        status={status}
+        isConnected={isConnected}
+        onRefresh={() => {
+          refreshStatus();
+          loadSources();
+        }}
+        onNavigateWithEye={handleNavigateWithEye}
+      />
+
+      {/* Floating Alert Toast Notification */}
+      <AlertToastOverlay
+        alert={activeAlertToast}
+        onDismiss={dismissToast}
+        soundEnabled={!Boolean(status?.alerts_mute)}
+      />
+
+      {/* 5. MAIN ROUTED APPLICATION CONTENT */}
+      <main
+        role="main"
+        className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"
+      >
+        <Suspense
+          fallback={
+            <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#667085] font-mono text-xs gap-3">
+              <div className="w-8 h-8 rounded-full border-2 border-[#E4E7EC] border-t-[#C52B3A] animate-spin" />
+              <span>Resolving neural topography...</span>
+            </div>
+          }
         >
-          <Suspense
-            fallback={
-              <div className="flex flex-col items-center justify-center min-h-[50vh] text-slate-400 font-mono text-xs gap-3">
-                <div className="w-8 h-8 rounded-full border-2 border-cyan-500/20 border-t-cyan-400 animate-spin" />
-                <span>Loading forensic modules...</span>
-              </div>
-            }
-          >
-            <Routes>
-              {/* Primary 3D Interactive Landing Page */}
-              <Route
-                path="/"
-                element={
-                  <LandingPage
-                    status={status}
-                    alerts={alerts}
-                    isConnected={isConnected}
-                    onEnterApp={() => {
-                      // seamless transition
-                    }}
-                  />
-                }
-              />
+          <Routes>
+            {/* Primary 3D Robot-to-Human Transformation Landing Page */}
+            <Route
+              path="/"
+              element={
+                <LandingPage
+                  status={status}
+                  alerts={alerts}
+                  isConnected={isConnected}
+                  onEnterApp={() => navigate("/dashboard")}
+                  onNavigateWithEye={handleNavigateWithEye}
+                />
+              }
+            />
 
-              {/* Security Command Dashboard */}
-              <Route
-                path="/dashboard"
-                element={
-                  <DashboardPage
-                    status={status}
-                    alerts={alerts}
-                    sources={sources}
-                    isConnected={isConnected}
-                    onRefresh={() => {
-                      refreshStatus();
-                      loadSources();
-                    }}
-                  />
-                }
-              />
+            {/* Security Command Dashboard */}
+            <Route
+              path="/dashboard"
+              element={
+                <DashboardPage
+                  status={status}
+                  alerts={alerts}
+                  sources={sources}
+                  isConnected={isConnected}
+                  onRefresh={() => {
+                    refreshStatus();
+                    loadSources();
+                  }}
+                />
+              }
+            />
 
-              {/* Live Optical & Acoustic Sentinel HUD */}
-              <Route
-                path="/monitor"
-                element={
-                  <LiveMonitorPage
-                    status={status}
-                    alerts={alerts}
-                    transcripts={transcripts}
-                    videoFusion={videoFusion}
-                    audioFusion={audioFusion}
-                    onRefresh={() => {
-                      refreshStatus();
-                      loadSources();
-                    }}
-                  />
-                }
-              />
+            {/* Live Sentinel HUD */}
+            <Route
+              path="/monitor"
+              element={
+                <LiveMonitorPage
+                  status={status}
+                  alerts={alerts}
+                  transcripts={transcripts}
+                  videoFusion={videoFusion}
+                  audioFusion={audioFusion}
+                  onRefresh={() => {
+                    refreshStatus();
+                    loadSources();
+                  }}
+                />
+              }
+            />
 
-              {/* Forensic Media Inspection Lab */}
-              <Route path="/analyze" element={<ForensicLabPage />} />
+            {/* Forensic Media Inspection Lab */}
+            <Route path="/analyze" element={<ForensicLabPage />} />
 
-              {/* Compounding Financial Fraud & Social Engineering Matrix */}
-              <Route path="/fraud-intel" element={<FraudMatrixPage />} />
+            {/* Compounding Financial Fraud & Social Engineering Matrix */}
+            <Route path="/fraud-intel" element={<FraudMatrixPage />} />
 
-              {/* Immutable Incident History Log */}
-              <Route
-                path="/history"
-                element={
-                  <HistoryPage
-                    alerts={alerts}
-                    onRefresh={refreshStatus}
-                  />
-                }
-              />
+            {/* Immutable Incident History Log */}
+            <Route
+              path="/history"
+              element={
+                <HistoryPage
+                  alerts={alerts}
+                  onRefresh={refreshStatus}
+                />
+              }
+            />
 
-              {/* Local Privacy & Model Governance */}
-              <Route
-                path="/settings"
-                element={
-                  <SettingsPage
-                    status={status}
-                    onRefresh={refreshStatus}
-                  />
-                }
-              />
+            {/* Local Privacy & Device Sovereignty */}
+            <Route
+              path="/settings"
+              element={
+                <SettingsPage
+                  status={status}
+                  onRefresh={refreshStatus}
+                />
+              }
+            />
 
-              {/* Backward-compatibility redirects */}
-              <Route path="/privacy" element={<Navigate to="/settings" replace />} />
-              <Route path="/models" element={<Navigate to="/settings" replace />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </main>
+            {/* Backward-compatibility redirects */}
+            <Route path="/privacy" element={<Navigate to="/settings" replace />} />
+            <Route path="/models" element={<Navigate to="/settings" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
 
-        {/* Status Bar Footer */}
-        <footer className="w-full border-t border-white/5 py-3.5 px-6 text-xs font-mono text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 bg-slate-950/70 relative z-10">
-          <div className="flex items-center gap-3">
-            <span className="text-slate-300 font-semibold tracking-wide">
-              TRUSTWIRE SHIELD
-            </span>
-            <span className="text-slate-600">•</span>
-            <span>Enterprise Deception & Deepfake Defense</span>
-          </div>
+      {/* 6. STATUS BAR FOOTER */}
+      <footer className="w-full border-t border-[#E4E7EC] py-3.5 px-6 text-xs font-mono text-[#667085] flex flex-col sm:flex-row items-center justify-between gap-2 bg-white/80 backdrop-blur-md relative z-10">
+        <div className="flex items-center gap-3">
+          <span className="text-[#17191D] font-bold tracking-wide">
+            GENJUTSU
+          </span>
+          <span className="text-[#AEB8C3]">•</span>
+          <span>BEYOND THE HUMAN INTERFACE</span>
+        </div>
 
-          <div className="flex items-center gap-4 text-[11px]">
-            <span>Local Core: 127.0.0.1:8765</span>
-            <span className="text-slate-600">•</span>
-            <span className="text-emerald-400">Zero Cloud Egress Guaranteed</span>
-          </div>
-        </footer>
-      </div>
+        <div className="flex items-center gap-4 text-[11px]">
+          <span>Air-Gapped Daemon: 127.0.0.1:8765</span>
+          <span className="text-[#AEB8C3]">•</span>
+          <span className="text-[#10B981] font-semibold">Zero Cloud Egress</span>
+        </div>
+      </footer>
+    </div>
+  );
+};
+
+export const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <AppContent />
     </BrowserRouter>
   );
 };

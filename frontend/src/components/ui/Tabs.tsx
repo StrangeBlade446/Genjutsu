@@ -54,7 +54,7 @@ export const TabsList: React.FC<TabsListProps> = ({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 p-1 rounded-xl bg-slate-950/80 border border-white/10 ${className}`}
+      className={`inline-flex items-center gap-1 p-1 rounded-2xl bg-[#F8F9FA] border border-[#E4E7EC] shadow-sm ${className}`}
       {...props}
     >
       {children}
@@ -86,10 +86,10 @@ export const TabsTrigger: React.FC<TabsTriggerProps> = ({
       aria-selected={isSelected}
       tabIndex={isSelected ? 0 : -1}
       onClick={() => ctx.onValueChange(value)}
-      className={`inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-xs font-medium font-sans rounded-lg transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+      className={`inline-flex items-center justify-center gap-2 px-3.5 py-1.5 text-xs font-semibold font-sans rounded-xl transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C52B3A] ${
         isSelected
-          ? "bg-slate-800 text-white border border-white/15 shadow-sm"
-          : "text-slate-400 hover:text-slate-200 hover:bg-white/5 border border-transparent"
+          ? "bg-[#17191D] text-white shadow-sm"
+          : "text-[#667085] hover:text-[#17191D] hover:bg-white border border-transparent"
       } ${className}`}
       {...props}
     >
@@ -118,7 +118,7 @@ export const TabsContent: React.FC<TabsContentProps> = ({
     <div
       role="tabpanel"
       tabIndex={0}
-      className={`focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-cyan-400 rounded-xl mt-4 ${className}`}
+      className={`focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#C52B3A] rounded-2xl mt-4 ${className}`}
       {...props}
     >
       {children}

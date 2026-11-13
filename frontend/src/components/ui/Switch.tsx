@@ -24,10 +24,10 @@ export const Switch: React.FC<SwitchProps> = ({
       {(label || description) && (
         <div className="flex flex-col">
           {label && (
-            <span className="text-xs font-medium text-slate-200">{label}</span>
+            <span className="text-xs font-semibold text-[#17191D]">{label}</span>
           )}
           {description && (
-            <span className="text-[11px] text-slate-400 mt-0.5">
+            <span className="text-[11px] text-[#667085] mt-0.5">
               {description}
             </span>
           )}
@@ -39,13 +39,13 @@ export const Switch: React.FC<SwitchProps> = ({
         aria-checked={checked}
         disabled={disabled}
         onClick={() => !disabled && onChange(!checked)}
-        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 ${
-          checked ? "bg-cyan-500" : "bg-slate-700"
+        className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus-visible:ring-offset-2 focus-visible:ring-offset-white ${
+          checked ? "bg-[#C52B3A]" : "bg-[#D0D5DD]"
         }`}
       >
         <span
-          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-slate-950 shadow-md ring-0 transition duration-200 ease-in-out ${
-            checked ? "translate-x-4 bg-black" : "translate-x-0 bg-slate-300"
+          className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
+            checked ? "translate-x-4" : "translate-x-0"
           }`}
         />
       </button>

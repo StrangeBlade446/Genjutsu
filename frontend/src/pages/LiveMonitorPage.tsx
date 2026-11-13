@@ -119,24 +119,24 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Controller Bar */}
-      <div className="glass-panel p-5 lg:p-6 rounded-2xl border border-white/10 relative overflow-hidden">
+      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-[#E4E7EC] shadow-genjutsu relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400 flex items-center gap-1.5">
-                <span className={`w-2 h-2 rounded-full ${isMonitoring ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`} />
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#C52B3A] flex items-center gap-1.5 font-bold">
+                <span className={`w-2 h-2 rounded-full ${isMonitoring ? "bg-[#10B981] animate-pulse" : "bg-[#AEB8C3]"}`} />
                 Autonomous Live Sentinel HUD
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="text-[11px] font-mono text-slate-400">
+              <span className="text-[#AEB8C3]">•</span>
+              <span className="text-[11px] font-mono text-[#667085]">
                 100% On-Device GDI + WASAPI
               </span>
-              <span className="text-slate-600">•</span>
-              <span className="text-[11px] font-mono text-cyan-400">
+              <span className="text-[#AEB8C3]">•</span>
+              <span className="text-[11px] font-mono text-[#C52B3A] font-semibold">
                 15-Min Ephemeral Retention
               </span>
             </div>
-            <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold font-sans tracking-tight text-[#17191D] flex items-center gap-2.5">
               <span>Live Media & Audio Defense Stream</span>
               {isMonitoring && (
                 <Badge variant="safe" size="sm" dot pulsing>
@@ -144,7 +144,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 </Badge>
               )}
             </h1>
-            <p className="text-xs font-sans text-slate-400 mt-1 max-w-xl leading-relaxed">
+            <p className="text-xs font-sans text-[#667085] mt-1 max-w-xl leading-relaxed">
               Optical frame sampling (1.0 FPS) and WASAPI speaker loopback audio discrimination.
               All tensors are processed locally and discarded within the 15-minute retention window.
             </p>
@@ -152,16 +152,16 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
 
           {/* Action Center */}
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-950/80 p-1.5 rounded-xl border border-white/10">
-              <AppWindow className="w-4 h-4 text-slate-400 ml-2 shrink-0" />
+            <div className="flex items-center gap-2 bg-[#F8F9FA] p-1.5 rounded-2xl border border-[#E4E7EC]">
+              <AppWindow className="w-4 h-4 text-[#667085] ml-2 shrink-0" />
               <select
                 disabled={isMonitoring || isLoading}
                 value={selectedSource}
                 onChange={(e) => setSelectedSource(e.target.value)}
-                className="bg-transparent text-xs font-mono text-slate-200 outline-none pr-3 cursor-pointer disabled:opacity-50 max-w-[200px] truncate"
+                className="bg-transparent text-xs font-mono text-[#17191D] outline-none pr-3 cursor-pointer disabled:opacity-50 max-w-[200px] truncate"
               >
                 {sources.map((s) => (
-                  <option key={s.id} value={s.id} className="bg-slate-900 text-white">
+                  <option key={s.id} value={s.id} className="bg-white text-[#17191D]">
                     {s.name}
                   </option>
                 ))}
@@ -171,7 +171,7 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
                 onClick={loadSources}
                 title="Refresh application windows"
                 disabled={isMonitoring}
-                className="p-1 rounded text-slate-400 hover:text-white transition-colors disabled:opacity-30"
+                className="p-1 rounded text-[#667085] hover:text-[#17191D] transition-colors disabled:opacity-30"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -340,15 +340,15 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
       {/* Bottom Section: Real-Time Transcripts & Threat Dispatches */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Rolling Speech Transcripts */}
-        <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-col h-80">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+        <div className="bg-white p-6 rounded-3xl border border-[#E4E7EC] shadow-genjutsu flex flex-col h-80">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F2F4F7]">
             <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">
+              <Terminal className="w-4 h-4 text-[#C52B3A]" />
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#17191D]">
                 Live Speech Stream & Financial Keyword Analysis
               </h3>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono text-[#667085]">
               Faster-Whisper • 3.0s Windows
             </span>
           </div>
@@ -356,44 +356,44 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
             {transcripts.length === 0 ? (
               <EmptyState
-                icon={<Terminal className="w-6 h-6 text-slate-500" />}
+                icon={<Terminal className="w-6 h-6 text-[#AEB8C3]" />}
                 title="Awaiting Speech Activity"
                 description="When audio is detected above the WASAPI silence gate, speech is transcribed locally and evaluated for financial coercion patterns."
-                className="h-full border-none p-4"
+                className="h-full border-none p-4 shadow-none"
               />
             ) : (
               transcripts.map((t, idx) => (
                 <div
                   key={idx}
-                  className={`p-3 rounded-xl border text-xs font-mono transition-colors ${
+                  className={`p-3 rounded-2xl border text-xs font-mono transition-colors ${
                     t.financial?.alert
-                      ? "bg-rose-950/25 border-rose-500/40 text-rose-200"
-                      : "bg-slate-950/50 border-white/5 text-slate-300"
+                      ? "bg-[#FEF2F2] border-[#C52B3A]/30 text-[#991B1B]"
+                      : "bg-[#F8F9FA] border-[#E4E7EC] text-[#17191D]"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-[#667085] mb-1.5">
                     <span>{new Date(t.ts * 1000).toLocaleTimeString()}</span>
                     {t.financial?.alert ? (
-                      <span className="text-rose-400 font-bold uppercase tracking-wider">
+                      <span className="text-[#C52B3A] font-bold uppercase tracking-wider">
                         RISK DETECTED ({t.financial.severity})
                       </span>
                     ) : (
-                      <span className="text-emerald-400 font-medium">
+                      <span className="text-[#0E7A53] font-semibold">
                         BASELINE CLEAR
                       </span>
                     )}
                   </div>
-                  <div className="font-sans leading-relaxed text-slate-100">
+                  <div className="font-sans leading-relaxed text-[#17191D]">
                     "{t.text}"
                   </div>
                   {t.financial?.reason && (
-                    <div className="text-[11px] font-sans text-amber-300 mt-2 pt-2 border-t border-white/5 flex items-start gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
+                    <div className="text-[11px] font-sans text-[#B45309] mt-2 pt-2 border-t border-[#E4E7EC] flex items-start gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#F59E0B]" />
                       <span>{t.financial.reason}</span>
                     </div>
                   )}
                   {t.financial?.alert && (
-                    <div className="mt-2 text-[10px] font-mono text-slate-400">
+                    <div className="mt-2 text-[10px] font-mono text-[#667085]">
                       Note: Keyword matches indicate suspicious patterns; verify via out-of-band communication before taking action.
                     </div>
                   )}
@@ -404,15 +404,15 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
         </div>
 
         {/* Live Alerts Dispatch Hub */}
-        <div className="glass-panel p-5 rounded-2xl border border-white/10 flex flex-col h-80">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+        <div className="bg-white p-6 rounded-3xl border border-[#E4E7EC] shadow-genjutsu flex flex-col h-80">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#F2F4F7]">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-rose-400" />
-              <h3 className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-200">
+              <ShieldAlert className="w-4 h-4 text-[#C52B3A]" />
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[#17191D]">
                 Forensic Disparity & Alert Audit Log
               </h3>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[10px] font-mono text-[#667085]">
               {alerts.length} In Session Buffer
             </span>
           </div>
@@ -420,16 +420,16 @@ export const LiveMonitorPage: React.FC<LiveMonitorPageProps> = ({
           <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
             {alerts.length === 0 ? (
               <EmptyState
-                icon={<CheckCircle2 className="w-6 h-6 text-emerald-400" />}
+                icon={<CheckCircle2 className="w-6 h-6 text-[#10B981]" />}
                 title="Zero Integrity Anomalies"
                 description="No synthetic video seams, vocoder distortions, or financial coercion patterns have been flagged."
-                className="h-full border-none p-4"
+                className="h-full border-none p-4 shadow-none"
               />
             ) : (
               alerts.map((a, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-xl border bg-slate-950/40 border-white/5 hover:border-white/15 transition-colors"
+                  className="p-3 rounded-2xl border bg-[#F8F9FA] border-[#E4E7EC] hover:border-[#AEB8C3] transition-colors"
                 >
                   <div className="flex items-center justify-between text-[10px] font-mono mb-1">
                     <Badge
