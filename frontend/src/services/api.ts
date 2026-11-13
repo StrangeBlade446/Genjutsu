@@ -7,15 +7,23 @@ export interface HealthResponse {
 export interface CaptureSource {
   id: string;
   name: string;
-  kind?: string;
+  kind?: "display" | "window" | string;
   width?: number;
   height?: number;
+  title?: string;
+}
+
+export interface CaptureSourcesData {
+  sources: CaptureSource[];
+  audio_loopback_available: boolean;
+  audio_detail: string;
+  limitations: string[];
 }
 
 export interface ModelCard {
   id: string;
   name: string;
-  modality: "video" | "audio" | "text" | "fusion";
+  modality: "video" | "audio" | "text" | "fusion" | string;
   framework: string;
   installed: boolean;
   loaded: boolean;
@@ -28,8 +36,11 @@ export interface SystemStatus {
   monitoring: {
     active: boolean;
     status: string;
-    source?: string;
+    source?: string | { id: string; title: string; kind?: string };
     source_id?: string;
+    frames_captured?: number;
+    audio_chunks?: number;
+    last_error?: string | null;
   };
   live_status: {
     video: "idle" | "inferring" | "authentic" | "concerning_evidence" | string;
@@ -112,6 +123,14 @@ export interface MediaAnalysisResult {
   financial?: FinancialAnalysis;
 }
 
+export interface SettingsData {
+  transcript_preview: boolean;
+  mute: boolean;
+  sound_enabled: boolean;
+  low_resource_mode: boolean;
+  max_retention_seconds: number;
+}
+
 const API_BASE = "";
 
 export async function fetchHealth(): Promise<HealthResponse> {
@@ -150,7 +169,60 @@ export async function fetchCaptureSources(): Promise<CaptureSource[]> {
   const res = await fetch(`${API_BASE}/api/capture/sources`);
   if (!res.ok) throw new Error("Failed to fetch capture sources");
   const data = await res.json();
-  return Array.isArray(data) ? data : data.sources || [];
+
+  if (Array.isArray(data)) {
+    return data.map((s) => ({ ...s, name: s.name || s.title || s.id }));
+  }
+
+  const items: CaptureSource[] = [];
+  if (Array.isArray(data.monitors)) {
+    for (const m of data.monitors) {
+      items.push({
+        id: m.id,
+        name: m.title || `Display (${m.width}x${m.height})`,
+        kind: "display",
+        width: m.width,
+        height: m.height,
+        title: m.title,
+      });
+    }
+  }
+
+  if (Array.isArray(data.windows)) {
+    for (const w of data.windows) {
+      items.push({
+        id: w.id,
+        name: `Window: ${w.title}`,
+        kind: "window",
+        width: w.width,
+        height: w.height,
+        title: w.title,
+      });
+    }
+  }
+
+  if (items.length > 0) {
+    return items;
+  }
+
+  if (Array.isArray(data.sources)) {
+    return data.sources.map((s: any) => ({ ...s, name: s.name || s.title || s.id }));
+  }
+
+  return [];
+}
+
+export async function fetchCaptureSourcesMeta(): Promise<CaptureSourcesData> {
+  const res = await fetch(`${API_BASE}/api/capture/sources`);
+  if (!res.ok) throw new Error("Failed to fetch capture metadata");
+  const data = await res.json();
+  const sources = await fetchCaptureSources();
+  return {
+    sources,
+    audio_loopback_available: Boolean(data.audio_loopback_available),
+    audio_detail: data.audio_detail || "",
+    limitations: data.limitations || [],
+  };
 }
 
 export async function startMonitor(sourceId: string): Promise<any> {
@@ -209,7 +281,7 @@ export async function clearEvents(): Promise<void> {
   if (!res.ok) throw new Error("Failed to clear event logs");
 }
 
-export async function fetchSettings(): Promise<any> {
+export async function fetchSettings(): Promise<SettingsData> {
   const res = await fetch(`${API_BASE}/api/settings`);
   if (!res.ok) throw new Error("Failed to fetch settings");
   return res.json();
@@ -220,7 +292,7 @@ export async function updateSettings(patch: {
   mute?: boolean;
   sound_enabled?: boolean;
   low_resource_mode?: boolean;
-}): Promise<any> {
+}): Promise<SettingsData> {
   const res = await fetch(`${API_BASE}/api/settings`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },

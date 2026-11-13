@@ -1,7 +1,7 @@
 import React from "react";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 
-interface MetricCardProps {
+export interface MetricCardProps {
   title: string;
   value: string | number;
   subValue?: string;
@@ -20,36 +20,39 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   badgeColor = "cyan",
   glow = false,
 }) => {
+  const shouldReduceMotion = useReducedMotion();
+
   const badgeClasses = {
-    cyan: "bg-cyan-500/10 text-cyan-glow border-cyan-500/30",
+    cyan: "bg-cyan-500/10 text-cyan-400 border-cyan-500/30",
     emerald: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    amber: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    rose: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-    zinc: "bg-zinc-800 text-zinc-400 border-zinc-700",
+    amber: "bg-amber-500/10 text-amber-300 border-amber-500/30",
+    rose: "bg-rose-500/15 text-rose-300 border-rose-500/35",
+    zinc: "bg-slate-800 text-slate-400 border-slate-700",
   }[badgeColor];
+
+  const borderClass = glow
+    ? badgeColor === "rose"
+      ? "border-rose-500/40 shadow-glowRose"
+      : "border-cyan-500/30 shadow-glowCyan"
+    : "border-white/10 hover:border-white/20";
 
   return (
     <motion.div
-      whileHover={{ y: -2 }}
+      whileHover={shouldReduceMotion ? {} : { y: -2 }}
       transition={{ duration: 0.15 }}
-      className={`glass-panel p-4 rounded-xl relative overflow-hidden transition-all ${
-        glow ? "glass-panel-glow" : "hover:border-white/20"
-      }`}
+      className={`glass-panel p-4 rounded-xl border relative overflow-hidden transition-all ${borderClass}`}
     >
-      {/* Decorative corner indicator */}
-      <div className="absolute top-0 right-0 w-8 h-8 pointer-events-none overflow-hidden">
-        <div className="absolute transform rotate-45 bg-white/5 w-12 h-2 -top-1 -right-4" />
-      </div>
-
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          {icon && <span className="text-mist">{icon}</span>}
-          <span className="text-xs font-mono uppercase tracking-wider text-mist">
+          {icon && <span className="text-slate-400">{icon}</span>}
+          <span className="text-xs font-mono uppercase tracking-wider text-slate-400">
             {title}
           </span>
         </div>
         {badge && (
-          <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${badgeClasses}`}>
+          <span
+            className={`px-2 py-0.5 rounded text-[10px] font-mono font-medium border uppercase tracking-wider ${badgeClasses}`}
+          >
             {badge}
           </span>
         )}
@@ -60,7 +63,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
           {value}
         </div>
         {subValue && (
-          <div className="text-xs font-mono text-mist">
+          <div className="text-xs font-mono text-slate-400">
             {subValue}
           </div>
         )}

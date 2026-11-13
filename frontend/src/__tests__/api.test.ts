@@ -5,6 +5,12 @@ import {
   fetchModels,
   fetchCaptureSources,
   previewFinancial,
+  startMonitor,
+  stopMonitor,
+  fetchSettings,
+  updateSettings,
+  clearTemp,
+  clearEvents,
 } from "../services/api";
 
 describe("Trustwire API Services", () => {
@@ -26,7 +32,7 @@ describe("Trustwire API Services", () => {
 
   it("fetchStatus returns system telemetry structure", async () => {
     const mockStatus = {
-      monitoring: { active: true, status: "running", source: "screen:0" },
+      monitoring: { active: true, status: "running", source: "monitor:0" },
       live_status: { video: "authentic", audio: "authentic", financial: "clear" },
       models: { installed: 4, loaded: 4, total: 4 },
       resources: { process_rss_mb: 280, process_cpu_percent: 4.5, system_ram_percent: 42, device: "CPU" },
@@ -44,6 +50,90 @@ describe("Trustwire API Services", () => {
     expect(res.monitoring.active).toBe(true);
     expect(res.resources.device).toBe("CPU");
     expect(res.models.loaded).toBe(4);
+  });
+
+  it("fetchCaptureSources parses both monitors and windows correctly", async () => {
+    const mockSourcesData = {
+      monitors: [
+        { id: "monitor:0", kind: "display", title: "Display 0", width: 1920, height: 1080 },
+      ],
+      windows: [
+        { id: "window:12345", kind: "window", title: "Microsoft Teams", width: 1200, height: 800 },
+      ],
+      audio_loopback_available: true,
+      audio_detail: "WASAPI loopback via soundcard.",
+      limitations: [],
+    };
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => mockSourcesData,
+    });
+
+    const res = await fetchCaptureSources();
+    expect(res.length).toBe(2);
+    expect(res[0].id).toBe("monitor:0");
+    expect(res[0].kind).toBe("display");
+    expect(res[1].id).toBe("window:12345");
+    expect(res[1].name).toBe("Window: Microsoft Teams");
+  });
+
+  it("startMonitor sends acknowledged flag and source_id", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, source: { id: "monitor:0" } }),
+    });
+    globalThis.fetch = mockFetch;
+
+    const res = await startMonitor("monitor:0");
+    expect(res.ok).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/monitor/start",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ source_id: "monitor:0", acknowledged: true }),
+      })
+    );
+  });
+
+  it("stopMonitor issues POST to /api/monitor/stop", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+    globalThis.fetch = mockFetch;
+
+    const res = await stopMonitor();
+    expect(res.ok).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith("/api/monitor/stop", { method: "POST" });
+  });
+
+  it("fetchSettings and updateSettings handle privacy & alerts configuration", async () => {
+    const mockSettings = {
+      transcript_preview: true,
+      mute: false,
+      sound_enabled: true,
+      low_resource_mode: false,
+      max_retention_seconds: 900,
+    };
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => mockSettings,
+    });
+
+    const res = await fetchSettings();
+    expect(res.transcript_preview).toBe(true);
+    expect(res.max_retention_seconds).toBe(900);
+
+    const updatedSettings = { ...mockSettings, mute: true };
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => updatedSettings,
+    });
+
+    const patched = await updateSettings({ mute: true });
+    expect(patched.mute).toBe(true);
   });
 
   it("previewFinancial parses threat analysis result", async () => {
@@ -65,5 +155,19 @@ describe("Trustwire API Services", () => {
     expect(res.alert).toBe(true);
     expect(res.severity).toBe("danger");
     expect(res.score).toBeGreaterThan(0.9);
+  });
+
+  it("clearTemp and clearEvents invoke correct purge endpoints", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+    globalThis.fetch = mockFetch;
+
+    await clearTemp();
+    expect(mockFetch).toHaveBeenCalledWith("/api/privacy/clear-temp", { method: "POST" });
+
+    await clearEvents();
+    expect(mockFetch).toHaveBeenCalledWith("/api/privacy/clear-events", { method: "POST" });
   });
 });

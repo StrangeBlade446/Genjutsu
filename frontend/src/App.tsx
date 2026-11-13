@@ -1,13 +1,15 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Navbar } from "./components/Navbar";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
+import { DashboardPage } from "./pages/DashboardPage";
 import { LiveMonitorPage } from "./pages/LiveMonitorPage";
 import { ForensicLabPage } from "./pages/ForensicLabPage";
 import { FraudMatrixPage } from "./pages/FraudMatrixPage";
-import { ModelsPage } from "./pages/ModelsPage";
-import { PrivacyVaultPage } from "./pages/PrivacyVaultPage";
+import { HistoryPage } from "./pages/HistoryPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { CaptureSource, fetchCaptureSources } from "./services/api";
 
 export const App: React.FC = () => {
   const {
@@ -22,32 +24,66 @@ export const App: React.FC = () => {
     refreshStatus,
   } = useTrustwireWS();
 
+  const [sources, setSources] = useState<CaptureSource[]>([]);
+
+  const loadSources = async () => {
+    try {
+      const list = await fetchCaptureSources();
+      setSources(list);
+    } catch {
+      setSources([
+        { id: "monitor:0", name: "Primary Display (Default)", kind: "display" },
+      ]);
+    }
+  };
+
+  useEffect(() => {
+    loadSources();
+  }, [isConnected]);
+
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-ink text-zinc-100 flex flex-col relative selection:bg-cyan-glow selection:text-black">
-        {/* Ambient Radial Cyber Glows */}
-        <div className="fixed top-0 left-1/4 w-96 h-96 bg-cyan-glow/5 rounded-full blur-3xl pointer-events-none" />
-        <div className="fixed bottom-0 right-1/4 w-96 h-96 bg-blue-600/5 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="min-h-screen bg-ink text-slate-100 flex flex-col relative selection:bg-cyan-500 selection:text-black">
         {/* Global Navbar */}
         <Navbar
           status={status}
           isConnected={isConnected}
-          onRefresh={refreshStatus}
+          onRefresh={() => {
+            refreshStatus();
+            loadSources();
+          }}
         />
 
         {/* Floating Real-Time Alert Toast */}
         <AlertToastOverlay
           alert={activeAlertToast}
           onDismiss={dismissToast}
-          soundEnabled={!(status?.alerts_mute)}
+          soundEnabled={!Boolean(status?.alerts_mute)}
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 relative z-10">
+        <main
+          role="main"
+          className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"
+        >
           <Routes>
             <Route
               path="/"
+              element={
+                <DashboardPage
+                  status={status}
+                  alerts={alerts}
+                  sources={sources}
+                  isConnected={isConnected}
+                  onRefresh={() => {
+                    refreshStatus();
+                    loadSources();
+                  }}
+                />
+              }
+            />
+            <Route
+              path="/monitor"
               element={
                 <LiveMonitorPage
                   status={status}
@@ -55,37 +91,53 @@ export const App: React.FC = () => {
                   transcripts={transcripts}
                   videoFusion={videoFusion}
                   audioFusion={audioFusion}
-                  onRefresh={refreshStatus}
+                  onRefresh={() => {
+                    refreshStatus();
+                    loadSources();
+                  }}
                 />
               }
             />
             <Route path="/analyze" element={<ForensicLabPage />} />
             <Route path="/fraud-intel" element={<FraudMatrixPage />} />
             <Route
-              path="/models"
-              element={<ModelsPage status={status} onRefresh={refreshStatus} />}
+              path="/history"
+              element={
+                <HistoryPage
+                  alerts={alerts}
+                  onRefresh={refreshStatus}
+                />
+              }
             />
             <Route
-              path="/privacy"
-              element={<PrivacyVaultPage status={status} onRefresh={refreshStatus} />}
+              path="/settings"
+              element={
+                <SettingsPage
+                  status={status}
+                  onRefresh={refreshStatus}
+                />
+              }
             />
+            {/* Backward-compatibility redirects */}
+            <Route path="/privacy" element={<Navigate to="/settings" replace />} />
+            <Route path="/models" element={<Navigate to="/settings" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
 
         {/* Status Bar Footer */}
-        <footer className="w-full border-t border-white/5 py-3 px-6 text-xs font-mono text-zinc-500 flex flex-col sm:flex-row items-center justify-between gap-2 bg-black/40 relative z-10">
+        <footer className="w-full border-t border-white/5 py-3.5 px-6 text-xs font-mono text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2 bg-slate-950/70 relative z-10">
           <div className="flex items-center gap-3">
-            <span className="text-zinc-400 font-semibold tracking-wide">
-              TRUSTWIRE AI DEFENSE
+            <span className="text-slate-300 font-semibold tracking-wide">
+              TRUSTWIRE SHIELD
             </span>
-            <span>•</span>
-            <span>Reforged '26 AI/ML Cybersecurity Track</span>
+            <span className="text-slate-600">•</span>
+            <span>Enterprise Deception & Deepfake Defense</span>
           </div>
 
           <div className="flex items-center gap-4 text-[11px]">
-            <span>Local Endpoint: 127.0.0.1:8765</span>
-            <span>•</span>
+            <span>Local Core: 127.0.0.1:8765</span>
+            <span className="text-slate-600">•</span>
             <span className="text-emerald-400">Zero Cloud Egress Guaranteed</span>
           </div>
         </footer>
