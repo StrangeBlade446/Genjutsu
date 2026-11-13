@@ -1,0 +1,68 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/node_modules/
+desktop/dist/
+desktop/node_modules/
+
+# Models and caches (never commit weights)
+models/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+*.h5
+.cache/
+huggingface/
+.whisper/
+
+# Media and user data
+tmp/
+temp/
+uploads/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.db
+*.sqlite
+*.sqlite3
+logs/
+*.log
+
+# Secrets / env
+.env
+.env.local
+*.pem
+*.key
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Electron
+out/
+release/

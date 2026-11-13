@@ -1,0 +1,12 @@
+{
+  "name": "trustwire",
+  "version": "0.1.0",
+  "description": "Autonomous On-Device AI Deception Defense & Deepfake Shield",
+  "scripts": {
+    "start": "python launch.py",
+    "dev:backend": "python -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8765 --reload",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "test:frontend": "npm --prefix frontend run test"
+  }
+}

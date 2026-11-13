@@ -1,0 +1,208 @@
+# Trustwire model registry.
+# Weights are never bundled. Availability is detected at runtime.
+# Scores are model-specific and are NOT treated as calibrated probabilities.
+
+models:
+  - id: vit_deepfake_v2
+    name: Deep-Fake Detector v2 (ViT)
+    version: "2"
+    task: video_deepfake
+    architecture: ViT-Base/16 (google/vit-base-patch16-224-in21k fine-tune)
+    source_url: https://huggingface.co/prithivMLmods/Deep-Fake-Detector-v2-Model
+    checkpoint_id: prithivMLmods/Deep-Fake-Detector-v2-Model
+    format: safetensors
+    licence: Apache-2.0
+    datasets: Mixed real/deepfake still-image faces (see model card). Not FaceForensics++.
+    input:
+      type: rgb_image
+      size: [224, 224]
+      notes: Frame-wise face crops when a face is found; otherwise full frame.
+    score:
+      orientation: fake_score
+      range: [0, 1]
+      threshold: 0.65
+      interpretation: Softmax score for the Deepfake class from the model card labels. Uncalibrated.
+    hardware:
+      ram_mb: 1200
+      device: cpu_or_cuda
+    limitations:
+      - Image classifier applied to sampled video frames; no temporal modelling.
+      - Training data and real-world video deepfakes differ; do not treat as forensic proof.
+
+  - id: vit_real_vs_fake
+    name: ViT real vs fake faces
+    version: "1"
+    task: video_deepfake
+    architecture: ViT-Base/16
+    source_url: https://huggingface.co/dima806/deepfake_vs_real_image_detection
+    checkpoint_id: dima806/deepfake_vs_real_image_detection
+    format: safetensors
+    licence: Apache-2.0
+    datasets: Kaggle real-vs-fake face images (~3 years old relative to the model card warning).
+    input:
+      type: rgb_image
+      size: [224, 224]
+    score:
+      orientation: fake_score
+      range: [0, 1]
+      threshold: 0.70
+      interpretation: Softmax Fake class score. Author warns of concept drift; threshold is conservative.
+    hardware:
+      ram_mb: 1200
+      device: cpu_or_cuda
+    limitations:
+      - Trained on older still-image fakes; newer generators may evade it.
+      - Independent of vit_deepfake_v2 weights, but same ViT family.
+
+  - id: temporal_face_consistency
+    name: Temporal face-consistency forensic check
+    version: "0.1-heuristic"
+    task: video_deepfake
+    architecture: OpenCV Farneback optical flow + frame-difference flicker on face crops
+    source_url: local://trustwire/temporal_face_consistency
+    checkpoint_id: none
+    format: none
+    licence: MIT (Trustwire heuristic; OpenCV Apache-2.0/BSD)
+    datasets: Untuned heuristic. Not a pretrained deepfake classifier.
+    input:
+      type: face_crop_sequence
+    score:
+      orientation: anomaly_score
+      range: [0, 1]
+      threshold: 0.80
+      interpretation: Normalised flicker/flow anomaly. Not a probability of manipulation.
+    hardware:
+      ram_mb: 200
+      device: cpu
+    limitations:
+      - No learned weights. Compression, overlays, and camera shake cause false positives.
+      - Complementary only; never used as the sole authenticity claim.
+
+  - id: xception_ffpp
+    name: Xception FaceForensics++ (optional local checkpoint)
+    version: paper
+    task: video_deepfake
+    architecture: Xception
+    source_url: https://github.com/ondyari/FaceForensics/tree/master/classification
+    checkpoint_id: local:models/xception_ffpp.pth
+    format: pickle-pth
+    licence: FaceForensics research terms (third-party; not bundled)
+    datasets: FaceForensics++ (paper models; authors note they were not fine-tuned for general compressed video).
+    input:
+      type: rgb_face_crop
+      size: [299, 299]
+    score:
+      orientation: fake_logit
+      range: unbounded
+      threshold: 0.5
+      interpretation: Sigmoid of fake logit if a compatible state_dict loads. Uncalibrated.
+    hardware:
+      ram_mb: 800
+      device: cpu_or_cuda
+    limitations:
+      - Official paper weights are not auto-downloaded (pickle + third-party hosting).
+      - Marked unavailable until a compatible local checkpoint is provided.
+      - Video Swin Transformer deepfake checkpoints were not integrated: no verified, documented, loadable deepfake Swin weights were confirmed for this MVP.
+
+  - id: wav2vec2_deepfake_v2
+    name: Wav2Vec2 deepfake audio detection V2
+    version: "2"
+    task: audio_spoof
+    architecture: Wav2Vec2ForSequenceClassification
+    source_url: https://huggingface.co/MelodyMachine/Deepfake-audio-detection-V2
+    checkpoint_id: MelodyMachine/Deepfake-audio-detection-V2
+    format: safetensors
+    licence: see Hugging Face model card (verify before redistribution of weights)
+    datasets: Fine-tuned from motheecreator/Deepfake-audio-detection on an audiofolder split (limited public dataset documentation).
+    input:
+      type: mono_pcm
+      sample_rate: 16000
+    score:
+      orientation: fake_score
+      range: [0, 1]
+      threshold: 0.65
+      interpretation: Softmax of the spoof/fake class when labels match; otherwise highest non-real class. Uncalibrated.
+    hardware:
+      ram_mb: 900
+      device: cpu_or_cuda
+    limitations:
+      - Not the official AASIST ASVspoof countermeasure.
+      - Music, noise, and codecs outside the training distribution degrade results.
+
+  - id: wav2vec2_xlsr_asvspoof
+    name: Wav2Vec2-XLS-R deepfake audio classifier
+    version: "1"
+    task: audio_spoof
+    architecture: Wav2Vec2-XLS-R 300M fine-tune
+    source_url: https://huggingface.co/Gustking/wav2vec2-large-xlsr-deepfake-audio-classification
+    checkpoint_id: Gustking/wav2vec2-large-xlsr-deepfake-audio-classification
+    format: safetensors
+    licence: see Hugging Face model card
+    datasets: Reported ASVspoof2019 evaluation subset metrics on the model card (EER 0.0401 claimed; not independently re-measured here).
+    input:
+      type: mono_pcm
+      sample_rate: 16000
+    score:
+      orientation: fake_score
+      range: [0, 1]
+      threshold: 0.60
+      interpretation: Softmax fake/spoof class. Uncalibrated; 300M parameters, optional on CPU.
+    hardware:
+      ram_mb: 3500
+      device: cpu_or_cuda
+    limitations:
+      - Heavy on laptop CPU. Disabled in low-resource mode.
+      - Trustwire has not reproduced the card EER.
+
+  - id: aasist_asvspoof2019
+    name: AASIST (ASVspoof2019 LA)
+    version: ICASSP2022
+    task: audio_spoof
+    architecture: Raw waveform + graph attention (Jung et al.)
+    source_url: https://huggingface.co/SpeechAntiSpoofingBenchmarks/AASIST
+    paper: https://arxiv.org/abs/2110.01200
+    code: https://github.com/clovaai/aasist
+    checkpoint_id: SpeechAntiSpoofingBenchmarks/AASIST
+    format: pth
+    licence: MIT (clovaai/aasist)
+    datasets: ASVspoof 2019 LA. Card reports in-domain EER ~0.83% and much higher EER on InTheWild.
+    input:
+      type: mono_pcm
+      sample_rate: 16000
+      window_samples: 64600
+    score:
+      orientation: bona_fide_logit
+      range: unbounded
+      threshold: 0.0
+      interpretation: Higher bona-fide logit means more bona fide (official convention). Trustwire maps logit<0 to spoof concern. Uncalibrated.
+    hardware:
+      ram_mb: 400
+      device: cpu_or_cuda
+    limitations:
+      - Custom architecture must match checkpoint keys exactly.
+      - Poor InTheWild EER on the public card; not a universal deepfake detector.
+
+  - id: whisper_tiny_en
+    name: faster-whisper tiny
+    version: tiny
+    task: transcription
+    architecture: Whisper
+    source_url: https://github.com/SYSTRAN/faster-whisper
+    checkpoint_id: Systran/faster-whisper-tiny
+    format: ctranslate2
+    licence: MIT (faster-whisper); Whisper model licences per OpenAI/Systran cards
+    datasets: Whisper training data (see OpenAI Whisper paper).
+    input:
+      type: mono_pcm
+      sample_rate: 16000
+    score:
+      orientation: none
+      range: n/a
+      threshold: n/a
+      interpretation: Transcript text only. Not an authenticity detector.
+    hardware:
+      ram_mb: 500
+      device: cpu_or_cuda
+    limitations:
+      - English-first in this MVP.
+      - Errors in transcription propagate into financial-risk scoring.
