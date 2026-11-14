@@ -153,7 +153,8 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
         ref={eyeRef}
         className="relative z-10 flex items-center justify-center will-change-transform"
       >
-        <GenjutsuEyeLogo size={130} isRotating={true} rotationSpeed="normal" />
+        <div className="absolute w-56 h-56 rounded-full bg-[#FF4D5E]/30 blur-3xl pointer-events-none -z-10 animate-pulse" />
+        <GenjutsuEyeLogo size={140} isRotating={false} />
       </div>
 
       {/* Branded Label & Dynamic Status */}
@@ -166,7 +167,7 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
             GENJUTSU
           </span>
           <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#1c0407] border border-[#4a070d] text-[#FF4D5E] font-bold">
-            BEYOND THE HUMAN INTERFACE
+            REAL-TIME AI DEFENSE
           </span>
         </div>
         <p className="text-xs font-mono text-[#AEB8C3] tracking-widest uppercase">
