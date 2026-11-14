@@ -1,9 +1,8 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "motion/react";
-import { ArrowRight, Shield, Radio, Sparkles } from "lucide-react";
+import { ArrowRight, Radio, Sparkles } from "lucide-react";
 import { RobotHumanMorphCanvas } from "../components/3d/RobotHumanMorphCanvas";
-import { GenjutsuEyeLogo } from "../components/GenjutsuEyeLogo";
 import { SystemStatus, AlertItem } from "../services/api";
 
 interface LandingPageProps {
@@ -42,72 +41,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className="relative w-full h-[calc(100vh-5.5rem)] min-h-[640px] flex flex-col justify-between select-none overflow-hidden font-sans">
-      {/* 1. TOP HEADER STRIP: GENJUTSU WORDMARK & TELEMETRY */}
-      <header className="w-full flex items-center justify-between pt-2 pb-4 px-2 sm:px-4 z-20">
-        {/* Brand Wordmark with Robotic Eye */}
-        <div className="flex items-center gap-3.5 pl-14 sm:pl-16">
-          <GenjutsuEyeLogo size={36} isRotating={true} rotationSpeed="normal" />
-          <div className="flex flex-col">
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-black tracking-tighter text-[#17191D]">
-                GENJUTSU
-              </span>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#17191D] text-white font-semibold tracking-wider">
-                3D CORE
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-[#667085] tracking-wide">
-              AUTONOMOUS DECEPTION SHIELD
-            </span>
+    <div className="relative w-full h-[calc(100vh-4rem)] min-h-[600px] flex flex-col justify-between select-none overflow-hidden font-sans">
+      {/* 1. MINIMALIST FLOATING HEADLINE (LEFT ALIGNED) */}
+      <div className="absolute top-14 md:top-4 left-4 md:left-6 max-w-lg pointer-events-none z-10">
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.1 }}
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#E4E7EC] text-[#C52B3A] text-xs font-mono font-bold tracking-wider mb-3 shadow-sm">
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI TO HUMANITY TRANSFORMATION</span>
           </div>
-        </div>
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-[#17191D] tracking-tight leading-[1.04] mb-3">
+            GENJUTSU
+          </h1>
+          <p className="text-sm sm:text-base font-bold text-[#C52B3A] font-mono tracking-wide mb-3">
+            BEYOND THE HUMAN INTERFACE.
+          </p>
+          <p className="text-xs sm:text-sm text-[#667085] leading-relaxed font-normal max-w-sm">
+            On-device Vision Transformers and acoustic neural vocoder estimators decode synthetic deepfakes in real time, defending authentic human interaction.
+          </p>
+        </motion.div>
+      </div>
 
-        {/* Subtle Air-Gapped Local Status */}
-        <div className="hidden md:flex items-center gap-3 bg-white/80 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-[#E4E7EC] shadow-sm font-mono text-xs">
-          <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-[#10B981] animate-pulse" : "bg-[#C52B3A]"}`} />
-          <span className="text-[#17191D] font-medium">
-            {isConnected ? "Local Daemon 127.0.0.1:8765" : "Standalone Offline Engine"}
-          </span>
-          <span className="text-[#AEB8C3]">•</span>
-          <span className="text-[#667085] text-[11px]">Zero Cloud Egress</span>
-        </div>
-      </header>
-
-      {/* 2. CENTERPIECE: 3D ROBOT-TO-HUMAN TRANSFORMATION */}
+      {/* 2. CENTERPIECE: REAL 3D ROBOT-TO-HUMAN TRANSFORMATION CANVAS */}
       <main className="relative flex-1 w-full flex items-center justify-center my-auto">
         <RobotHumanMorphCanvas
           morphProgress={morphValue}
           onMorphChange={setMorphValue}
           className="w-full h-full"
         />
-
-        {/* Minimalist Floating Headline Overlay (Left Aligned on Desktop) */}
-        <div className="absolute top-6 left-6 md:left-14 max-w-md pointer-events-none z-10">
-          <motion.div
-            initial={{ opacity: 0, y: 15 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-          >
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-[#E4E7EC] text-[#C52B3A] text-xs font-mono font-bold tracking-wider mb-3 shadow-sm">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>THE THRESHOLD OF SYNTHETIC REALITY</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#17191D] tracking-tight leading-[1.08] mb-3">
-              GENJUTSU
-            </h1>
-            <p className="text-sm sm:text-base font-semibold text-[#C52B3A] font-mono tracking-wide mb-3">
-              BEYOND THE HUMAN INTERFACE.
-            </p>
-            <p className="text-xs sm:text-sm text-[#667085] leading-relaxed font-normal max-w-sm">
-              On-device Vision Transformers and acoustic neural vocoder estimators decode synthetic deepfakes in real time, defending authentic human interaction.
-            </p>
-          </motion.div>
-        </div>
       </main>
 
       {/* 3. BOTTOM ACTIONS STRIP */}
-      <footer className="w-full pb-6 px-4 flex flex-col sm:flex-row items-center justify-between gap-4 z-20 max-w-7xl mx-auto">
+      <footer className="w-full pb-4 px-4 flex flex-col sm:flex-row items-center justify-between gap-4 z-20 max-w-6xl mx-auto">
         <div className="hidden sm:flex items-center gap-6 text-xs font-mono text-[#667085]">
           <div>
             <span className="text-[#17191D] font-bold">ViT-B/16</span> Optical Face Seam

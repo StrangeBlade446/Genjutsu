@@ -117,24 +117,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Offline / Reconnecting Banner */}
-      {!isConnected && (
-        <AlertBanner
-          variant="danger"
-          title="Trustwire Backend Core Offline"
-          message="Local daemon is unreachable at 127.0.0.1:8765. Verify that launch.py is running. Live capture, neural inference, and event storage are paused."
-          action={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={onRefresh}
-              leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-            >
-              Retry Connection
-            </Button>
-          }
-        />
-      )}
+
 
       {/* Hero Protection Posture Banner */}
       <div className="bg-white p-6 lg:p-8 rounded-3xl border border-[#E4E7EC] shadow-genjutsu relative overflow-hidden">
