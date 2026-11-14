@@ -84,21 +84,21 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#17191D] flex relative selection:bg-[#C52B3A] selection:text-white font-sans">
-      {/* 1. CINEMATIC EYE CALIBRATION LOADER (SLOWER, MAJESTIC) */}
+      {/* 1. CINEMATIC EYE CALIBRATION LOADER (2.5s DURATION) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
           onComplete={handleCalibrationComplete}
           isInitialLaunch={true}
-          minDurationMs={3800}
+          minDurationMs={2500}
         />
       )}
 
-      {/* 2. FAST EYE TRANSITION LOADER ON ROUTE SWITCH */}
+      {/* 2. EYE TRANSITION LOADER ON ROUTE SWITCH (2.5s DURATION) */}
       {pendingNavTarget && (
         <GenjutsuEyeLoader
           onComplete={handleNavTransitionComplete}
           isInitialLaunch={false}
-          minDurationMs={1800}
+          minDurationMs={2500}
         />
       )}
 
@@ -126,8 +126,8 @@ const AppContent: React.FC = () => {
         soundEnabled={!Boolean(status?.alerts_mute)}
       />
 
-      {/* 4. MAIN ROUTED APPLICATION CONTENT AREA (PADDED FOR SIDEBAR) */}
-      <div className="flex-1 md:pl-64 flex flex-col min-h-screen w-full">
+      {/* 4. MAIN ROUTED APPLICATION CONTENT AREA (PADDED FOR CIRCULAR SIDEBAR) */}
+      <div className="flex-1 md:pl-20 flex flex-col min-h-screen w-full">
         <main
           role="main"
           className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"

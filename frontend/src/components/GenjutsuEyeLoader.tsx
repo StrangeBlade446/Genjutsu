@@ -11,7 +11,7 @@ interface GenjutsuEyeLoaderProps {
 export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
   onComplete,
   isInitialLaunch = true,
-  minDurationMs = 3800,
+  minDurationMs = 2500, // Exactly 2.5s long
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const eyeRef = useRef<HTMLDivElement | null>(null);
@@ -31,18 +31,18 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
       return () => clearTimeout(t);
     }
 
-    const durationSec = (isInitialLaunch ? minDurationMs : 2000) / 1000;
-    const stage1Duration = durationSec * 0.28;
-    const stage2Duration = durationSec * 0.28;
-    const stage3Duration = durationSec * 0.22;
-    const stage4Duration = durationSec * 0.22;
+    const durationSec = (minDurationMs || 2500) / 1000;
+    const stage1Duration = durationSec * 0.28; // ~0.70s: calibration
+    const stage2Duration = durationSec * 0.28; // ~0.70s: full viewport expansion
+    const stage3Duration = durationSec * 0.22; // ~0.55s: contraction
+    const stage4Duration = durationSec * 0.22; // ~0.55s: equilibrium return
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         onComplete: () => {
           gsap.to(containerRef.current, {
             opacity: 0,
-            duration: 0.4,
+            duration: 0.35,
             ease: "power2.inOut",
             onComplete,
           });
@@ -71,12 +71,12 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
           ease: "power3.inOut",
           onStart: () => setPhaseText("TRANSFORMATION SEQUENCE ACTIVE"),
         },
-        `+=${0.05}`
+        `+=${0.02}`
       );
       tl.to(
         textRef.current,
         {
-          opacity: 0.1,
+          opacity: 0.08,
           y: 20,
           duration: stage2Duration * 0.6,
           ease: "power2.inOut",
@@ -129,26 +129,10 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
       });
     }, containerRef);
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        timelineRef.current?.progress(1);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
       ctx.revert();
     };
-  }, [isInitialLaunch, minDurationMs, onComplete]);
-
-  const handleSkip = () => {
-    if (timelineRef.current) {
-      timelineRef.current.progress(1);
-    } else {
-      onComplete();
-    }
-  };
+  }, [minDurationMs, onComplete]);
 
   return (
     <div
@@ -188,19 +172,6 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
         <p className="text-xs font-mono text-[#667085] tracking-widest uppercase">
           {phaseText}
         </p>
-      </div>
-
-      {/* Skip Bypass */}
-      <div className="absolute bottom-8 flex items-center justify-between w-full max-w-md px-6 z-20">
-        <button
-          onClick={handleSkip}
-          className="text-xs font-mono text-[#667085] hover:text-[#C52B3A] transition-colors py-1.5 px-3 rounded-xl hover:bg-white border border-transparent hover:border-[#E4E7EC] focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none"
-        >
-          Skip (Esc)
-        </button>
-        <span className="text-[10px] font-mono text-[#AEB8C3] tracking-widest">
-          AI TO HUMAN METAMORPHOSIS
-        </span>
       </div>
     </div>
   );
