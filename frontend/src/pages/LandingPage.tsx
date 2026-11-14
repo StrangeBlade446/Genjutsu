@@ -247,17 +247,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             >
               GENJUTSU
               <br />
-              <span className="text-[#FF4D5E] font-medium text-3xl sm:text-4xl md:text-5xl tracking-normal">
-                BEYOND THE HUMAN INTERFACE
+              <span className="text-[#FF4D5E] font-bold text-2xl sm:text-3xl md:text-4xl tracking-tight block mt-1">
+                REAL-TIME DEEPFAKE & AI FRAUD DEFENSE
               </span>
             </h1>
 
-            {/* Mission Narrative */}
+            {/* Mission Narrative & Clear Product Explanation */}
             <p
-              className="text-sm sm:text-base text-white/90 leading-relaxed font-normal max-w-md mb-8 hero-rise"
+              className="text-sm sm:text-base text-white/90 leading-relaxed font-normal max-w-lg mb-8 hero-rise"
               style={{ animationDelay: "0.4s" }}
             >
-              A future where vision transformers, acoustic neural vocoders, and human instinct align. Not synthetic clone. Not deepfake. Authentic human interaction preserved.
+              Detect AI face swaps, synthetic video, and cloned voices in real time across your live calls and meetings. Genjutsu runs 100% on-device to shield teams and individuals from impersonation fraud before deception happens.
             </p>
 
             {/* Primary Action Button */}
@@ -269,7 +269,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 onClick={handleLaunch}
                 className="group relative overflow-hidden bg-white text-[#120204] text-xs sm:text-sm font-bold tracking-wider uppercase px-8 py-4 rounded-full shadow-2xl shadow-black/50 hover:scale-[1.04] active:scale-95 transition-all duration-200 cursor-pointer flex items-center gap-3"
               >
-                <span className="relative z-10">Enter Neural Console</span>
+                <span className="relative z-10">Enter Defense Console</span>
                 <ArrowRight className="w-4 h-4 relative z-10 group-hover:translate-x-1 transition-transform" />
                 <span
                   aria-hidden="true"
