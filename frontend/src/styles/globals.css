@@ -4,39 +4,39 @@
 
 @layer base {
   :root {
-    color-scheme: light;
+    color-scheme: dark;
     --font-sans: "Sora", "Inter", "Segoe UI", -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", "IBM Plex Mono", Consolas, monospace;
-    --bg-primary: #F8F9FA;
-    --bg-surface: #FFFFFF;
-    --text-primary: #17191D;
-    --text-secondary: #667085;
+    --bg-primary: #0d0204;
+    --bg-surface: #180306;
+    --text-primary: #FFFFFF;
+    --text-secondary: #94A3B8;
     --accent-crimson: #C52B3A;
     --accent-silver: #AEB8C3;
   }
 
   body {
-    background-color: #F8F9FA;
-    color: #17191D;
+    background-color: #0d0204;
+    color: #FFFFFF;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
   }
 
-  /* Custom Clean Minimalist Scrollbar */
+  /* Custom Clean Cybernetic Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #F8F9FA;
+    background: #0d0204;
   }
   ::-webkit-scrollbar-thumb {
-    background: #D0D5DD;
+    background: #3a060c;
     border-radius: 3px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #98A2B3;
+    background: #C52B3A;
   }
 
   /* Accessible focus indicators */
@@ -47,42 +47,42 @@
 }
 
 @layer utilities {
-  /* Restrained, crisp bright surfaces */
+  /* Cybernetic Obsidian & Burgundy Surfaces */
   .surface-panel {
-    background: #FFFFFF;
-    border: 1px solid #E4E7EC;
+    background: #180306;
+    border: 1px solid #3a060c;
   }
 
   .surface-card {
-    background: #FFFFFF;
-    border: 1px solid #E4E7EC;
-    box-shadow: 0 1px 3px 0 rgba(23, 25, 29, 0.04);
+    background: #180306;
+    border: 1px solid #3a060c;
+    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.5);
   }
 
   .surface-subtle {
-    background: #F8F9FA;
-    border: 1px solid #E4E7EC;
+    background: #120204;
+    border: 1px solid #2d050a;
   }
 
   .surface-overlay {
-    background: #FFFFFF;
-    border: 1px solid #D0D5DD;
-    box-shadow: 0 20px 25px -5px rgba(23, 25, 29, 0.1), 0 8px 10px -6px rgba(23, 25, 29, 0.1);
+    background: #1a0407;
+    border: 1px solid #4a070d;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.6);
   }
 
-  /* Frosted Glass Panel */
+  /* Frosted Cybernetic Glass Panel */
   .glass-panel {
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid #E4E7EC;
+    background: rgba(24, 3, 6, 0.90);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid #3a060c;
   }
 
   .glass-panel-subtle {
-    background: rgba(248, 249, 250, 0.88);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid #E4E7EC;
+    background: rgba(18, 2, 4, 0.82);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid #2d050a;
   }
 
   .hud-corner {
@@ -107,6 +107,121 @@
     right: 0;
     border-bottom: 2px solid #C52B3A;
     border-right: 2px solid #C52B3A;
+  }
+
+  /* Augmented Self Animations */
+  @keyframes kenBurns {
+    from {
+      transform: scale(1.12);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+
+  .ken-burns {
+    animation: kenBurns 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes heroRise {
+    from {
+      opacity: 0;
+      transform: translateY(26px);
+      filter: blur(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+  }
+
+  .hero-rise {
+    opacity: 0;
+    animation: heroRise 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  @keyframes navDrop {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .nav-drop {
+    opacity: 0;
+    animation: navDrop 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+  }
+
+  @keyframes arcDraw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .arc-line {
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
+    animation: arcDraw 1.6s cubic-bezier(0.65, 0, 0.35, 1) var(--line-delay, 0.4s) forwards;
+  }
+
+  @keyframes popIn {
+    0% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    65% {
+      opacity: 1;
+      transform: scale(1.25);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .arc-dot {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) var(--mark-delay, 1.3s) forwards;
+  }
+
+  @keyframes pulseRing {
+    0%,
+    100% {
+      transform: scale(1);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scale(1.45);
+      opacity: 0;
+    }
+  }
+
+  .arc-ring {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pulseRing 2.8s ease-in-out var(--ring-delay, 1.6s) infinite;
+  }
+
+  @keyframes fadeInText {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .arc-text {
+    opacity: 0;
+    animation: fadeInText 0.7s ease-out var(--text-delay, 1.45s) forwards;
   }
 }
 

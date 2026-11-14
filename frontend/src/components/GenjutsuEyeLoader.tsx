@@ -137,14 +137,14 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col items-center justify-center p-6 select-none overflow-hidden font-sans"
+      className="fixed inset-0 z-50 bg-gradient-to-br from-[#2a0408] via-[#4a070d] to-[#120204] text-white flex flex-col items-center justify-center p-6 select-none overflow-hidden font-sans"
     >
       {/* Subtle Geometric Reticles */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40">
-        <div className="w-[640px] h-[640px] rounded-full border border-[#E4E7EC]" />
+        <div className="w-[640px] h-[640px] rounded-full border border-[#FF4D5E]/20" />
         <div
           ref={ringOuterRef}
-          className="absolute w-[980px] h-[980px] rounded-full border border-dashed border-[#AEB8C3]/50"
+          className="absolute w-[980px] h-[980px] rounded-full border border-dashed border-[#C52B3A]/30"
         />
       </div>
 
@@ -162,14 +162,14 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
         className="mt-10 flex flex-col items-center text-center z-10 will-change-transform"
       >
         <div className="flex items-center gap-2 mb-2">
-          <span className="text-base font-black tracking-tighter text-[#17191D]">
+          <span className="text-base font-black tracking-tighter text-white">
             GENJUTSU
           </span>
-          <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#17191D] text-white font-bold">
+          <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#1c0407] border border-[#4a070d] text-[#FF4D5E] font-bold">
             BEYOND THE HUMAN INTERFACE
           </span>
         </div>
-        <p className="text-xs font-mono text-[#667085] tracking-widest uppercase">
+        <p className="text-xs font-mono text-[#AEB8C3] tracking-widest uppercase">
           {phaseText}
         </p>
       </div>

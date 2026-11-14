@@ -120,21 +120,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
 
       {/* Hero Protection Posture Banner */}
-      <div className="bg-white p-6 lg:p-8 rounded-3xl border border-[#E4E7EC] shadow-genjutsu relative overflow-hidden">
+      <div className="bg-[#180306]/95 backdrop-blur-md p-6 lg:p-8 rounded-3xl border border-[#3a060c] shadow-2xl relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#C52B3A] flex items-center gap-1.5 font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#C52B3A]" />
+              <span className="text-[11px] font-mono uppercase tracking-widest text-[#FF4D5E] flex items-center gap-1.5 font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FF4D5E] animate-pulse" />
                 Security Command Dashboard
               </span>
-              <span className="text-[#AEB8C3]">•</span>
-              <span className="text-[11px] font-mono text-[#667085]">
+              <span className="text-[#3a060c]">•</span>
+              <span className="text-[11px] font-mono text-[#AEB8C3]">
                 100% On-Device Air-Gap
               </span>
             </div>
 
-            <h1 className="text-2xl font-bold font-sans tracking-tight text-[#17191D] flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
               {isMonitoring ? (
                 <>
                   <ShieldCheck className="w-7 h-7 text-[#10B981] shrink-0" />
@@ -148,7 +148,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               )}
             </h1>
 
-            <p className="text-xs font-sans text-[#667085] leading-relaxed">
+            <p className="text-xs font-sans text-[#AEB8C3] leading-relaxed">
               {isMonitoring
                 ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Genjutsu is analyzing communications for synthetic voice cloning, face manipulation artifacts, and urgent financial coercion."
                 : "Continuous protection is paused. Engage the Live Sentinel to begin real-time optical frame analysis and audio loopback verification on financial communications."}

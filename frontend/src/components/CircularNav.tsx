@@ -28,13 +28,13 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "3D Transformation", sub: "Robot-to-Human Portal", icon: Sparkles },
+  { to: "/", label: "Cybernetic Portal", sub: "Augmented Self Hero", icon: Sparkles },
   { to: "/dashboard", label: "Security Command", sub: "Operational Posture", icon: LayoutDashboard },
   { to: "/monitor", label: "Live Sentinel HUD", sub: "ViT & Vocoder Reticle", icon: Radio },
   { to: "/analyze", label: "Forensic Media Lab", sub: "Offline File Analysis", icon: FileSearch },
   { to: "/fraud-intel", label: "Scam Coercion Matrix", sub: "NLP Extortion Taxonomy", icon: Zap },
   { to: "/history", label: "Incident History", sub: "Immutable Audit Log", icon: History },
-  { to: "/settings", label: "Settings & Privacy", sub: "Local Device Governance", icon: SettingsIcon },
+  { to: "/settings", label: "Settings & Privacy", sub: "Device Governance", icon: SettingsIcon },
 ];
 
 export const CircularNav: React.FC<CircularNavProps> = ({
@@ -106,20 +106,20 @@ export const CircularNav: React.FC<CircularNavProps> = ({
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.93 }}
         transition={{ type: "spring", stiffness: 400, damping: 20 }}
-        className={`relative w-12 h-12 rounded-full bg-white/95 backdrop-blur-md border flex items-center justify-center shadow-genjutsu transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none ${
+        className={`relative w-12 h-12 rounded-full bg-[#1c0407]/95 backdrop-blur-md border flex items-center justify-center shadow-2xl transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none ${
           isOpen
-            ? "border-[#C52B3A] text-[#C52B3A]"
-            : "border-[#E4E7EC] hover:border-[#17191D] text-[#17191D]"
+            ? "border-[#FF4D5E] text-[#FF4D5E]"
+            : "border-[#4a070d] hover:border-[#FF4D5E] text-white"
         }`}
         aria-label={isOpen ? "Close Navigation Menu" : "Open Genjutsu Radial Navigation"}
         aria-expanded={isOpen}
       >
         {isOpen ? (
-          <X className="w-5 h-5 text-[#C52B3A]" />
+          <X className="w-5 h-5 text-[#FF4D5E]" />
         ) : (
           <div className="relative">
             <GenjutsuEyeLogo size={28} isRotating={true} rotationSpeed="normal" />
-            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#10B981] border border-white" />
+            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#10B981] border border-black" />
           </div>
         )}
       </motion.button>
@@ -133,7 +133,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={() => setIsOpen(false)}
-            className="fixed inset-0 bg-[#17191D]/20 backdrop-blur-xs -z-10"
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs -z-10"
           />
         )}
       </AnimatePresence>
@@ -147,19 +147,19 @@ export const CircularNav: React.FC<CircularNavProps> = ({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: -10 }}
             transition={{ type: "spring", stiffness: 350, damping: 26 }}
-            className="absolute top-16 right-0 w-80 bg-white/95 backdrop-blur-xl border border-[#E4E7EC] rounded-3xl p-4 shadow-2xl overflow-hidden font-sans"
+            className="absolute top-16 right-0 w-80 bg-[#1c0407]/95 backdrop-blur-2xl border border-[#4a070d] rounded-3xl p-4 shadow-2xl overflow-hidden font-sans text-white"
             role="menu"
             aria-label="Radial Application Navigation"
           >
             {/* Header info */}
-            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#F2F4F7] px-2">
+            <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#3a060c] px-2">
               <div className="flex items-center gap-2">
                 <GenjutsuEyeLogo size={22} isRotating={true} rotationSpeed="fast" />
-                <span className="text-xs font-bold tracking-tight text-[#17191D]">
-                  GENJUTSU RADIAL MENU
+                <span className="text-xs font-bold tracking-tight text-white">
+                  GENJUTSU RADIAL
                 </span>
               </div>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#17191D] text-white font-semibold">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2e070c] text-[#FF4D5E] border border-[#4a070d] font-semibold">
                 ACTIVE
               </span>
             </div>
@@ -184,18 +184,18 @@ export const CircularNav: React.FC<CircularNavProps> = ({
                     transition={{ duration: 0.15 }}
                     className={`radial-nav-item w-full text-left flex items-center gap-3.5 px-3 py-2.5 rounded-2xl transition-colors relative group focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none ${
                       isActive
-                        ? "bg-[#17191D] text-white shadow-sm font-semibold"
-                        : "text-[#17191D] hover:bg-[#F8F9FA]"
+                        ? "bg-gradient-to-r from-[#C52B3A] to-[#88151E] text-white shadow-md font-semibold border border-[#FF4D5E]/40"
+                        : "text-[#AEB8C3] hover:text-white hover:bg-[#2e070c]"
                     }`}
                     role="menuitem"
                   >
                     <div
                       className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         isActive
-                          ? "bg-white/15 text-white"
+                          ? "bg-white/20 text-white"
                           : isHovered
-                          ? "bg-[#C52B3A]/10 text-[#C52B3A]"
-                          : "bg-[#F2F4F7] text-[#667085]"
+                          ? "bg-[#C52B3A]/20 text-[#FF4D5E]"
+                          : "bg-[#2a060a] text-[#AEB8C3]"
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -207,7 +207,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
                       </div>
                       <div
                         className={`text-[10px] truncate ${
-                          isActive ? "text-slate-300" : "text-[#AEB8C3]"
+                          isActive ? "text-white/80" : "text-[#64748B]"
                         }`}
                       >
                         {item.sub}
@@ -215,7 +215,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
                     </div>
 
                     {isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#C52B3A] shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
                     )}
                   </motion.button>
                 );
@@ -223,7 +223,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
             </div>
 
             {/* Bottom Status strip */}
-            <div className="mt-3 pt-3 border-t border-[#F2F4F7] px-2 flex items-center justify-between text-[10px] font-mono text-[#667085]">
+            <div className="mt-3 pt-3 border-t border-[#3a060c] px-2 flex items-center justify-between text-[10px] font-mono text-[#AEB8C3]">
               <div className="flex items-center gap-1.5">
                 <CircleDot className="w-2.5 h-2.5 text-[#10B981]" />
                 <span>NEURAL ENGINE ACTIVE</span>

@@ -83,7 +83,7 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-[#17191D] flex relative selection:bg-[#C52B3A] selection:text-white font-sans">
+    <div className="min-h-screen bg-[#0d0204] text-white flex relative selection:bg-[#C52B3A] selection:text-white font-sans">
       {/* 1. CINEMATIC EYE CALIBRATION LOADER (1.5s DURATION) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
@@ -134,8 +134,8 @@ const AppContent: React.FC = () => {
         >
           <Suspense
             fallback={
-              <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#667085] font-mono text-xs gap-3">
-                <div className="w-8 h-8 rounded-full border-2 border-[#E4E7EC] border-t-[#C52B3A] animate-spin" />
+              <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#AEB8C3] font-mono text-xs gap-3">
+                <div className="w-8 h-8 rounded-full border-2 border-[#3a060c] border-t-[#C52B3A] animate-spin" />
                 <span>Resolving neural topography...</span>
               </div>
             }
