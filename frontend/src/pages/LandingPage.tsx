@@ -1,8 +1,6 @@
-import React, { useEffect, useRef, useState, type CSSProperties } from "react";
+import React, { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Radio, Sparkles, ShieldCheck } from "lucide-react";
-import { StatsArc } from "../components/StatsArc";
-import { ActionModal, type ModalMode } from "../components/ActionModal";
+import { ArrowRight } from "lucide-react";
 import { computeGridParallaxTarget, lerp } from "../utils/heroMath";
 import { SystemStatus, AlertItem } from "../services/api";
 
@@ -28,7 +26,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onNavigateWithEye,
 }) => {
   const navigate = useNavigate();
-  const [modalMode, setModalMode] = useState<ModalMode>(null);
 
   const heroRef = useRef<HTMLElement | null>(null);
   const gridPatternRef = useRef<SVGPatternElement | null>(null);
@@ -175,14 +172,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
-  const handleLiveMonitor = () => {
-    if (onNavigateWithEye) {
-      onNavigateWithEye("/monitor");
-    } else {
-      navigate("/monitor");
-    }
-  };
-
   return (
     <div className="relative w-full min-h-screen select-none overflow-hidden font-sans bg-[#120204] text-white">
       <main>
@@ -249,24 +238,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           />
           <canvas ref={maskCanvasRef} className="hidden" aria-hidden="true" />
 
-          {/* Layer 4 (z-40): Animated Concentric Circular Stats Arcs */}
-          <StatsArc />
-
-          {/* Layer 5 (z-50): Hero Content Block */}
-          <div className="absolute bottom-12 sm:bottom-16 md:bottom-20 left-6 sm:left-10 md:left-16 max-w-xl z-50">
-            {/* Tagline Badge */}
-            <div
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1c0407]/90 border border-[#4a070d] text-[#FF4D5E] text-xs font-mono font-bold tracking-wider mb-4 shadow-lg hero-rise"
-              style={{ animationDelay: "0.15s" } as CSSProperties}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>GATEWAY TO YOUR AUGMENTED DEFENSE</span>
-            </div>
-
+          {/* Layer 4 (z-50): Hero Content Block (Clean, Minimalist, Powerful) */}
+          <div className="absolute bottom-12 sm:bottom-16 md:bottom-24 left-6 sm:left-10 md:left-16 max-w-xl z-50">
             {/* Genjutsu Primary Wordmark Title */}
             <h1
               className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight leading-[1.04] mb-4 hero-rise"
-              style={{ animationDelay: "0.3s" } as CSSProperties}
+              style={{ animationDelay: "0.2s" }}
             >
               GENJUTSU
               <br />
@@ -275,22 +252,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </span>
             </h1>
 
-            {/* Concise Mission Narrative */}
+            {/* Mission Narrative */}
             <p
               className="text-sm sm:text-base text-white/90 leading-relaxed font-normal max-w-md mb-8 hero-rise"
-              style={{ animationDelay: "0.45s" } as CSSProperties}
+              style={{ animationDelay: "0.4s" }}
             >
               A future where vision transformers, acoustic neural vocoders, and human instinct align. Not synthetic clone. Not deepfake. Authentic human interaction preserved.
             </p>
 
-            {/* Primary Action Button Group */}
+            {/* Primary Action Button */}
             <div
-              className="flex flex-wrap items-center gap-4 hero-rise"
-              style={{ animationDelay: "0.65s" } as CSSProperties}
+              className="flex items-center gap-4 hero-rise"
+              style={{ animationDelay: "0.6s" }}
             >
               <button
                 onClick={handleLaunch}
-                className="group relative overflow-hidden bg-white text-[#120204] text-xs sm:text-sm font-bold tracking-wider uppercase px-7 py-3.5 rounded-full shadow-xl shadow-black/40 hover:scale-[1.03] active:scale-95 transition-all duration-200 cursor-pointer flex items-center gap-2.5"
+                className="group relative overflow-hidden bg-white text-[#120204] text-xs sm:text-sm font-bold tracking-wider uppercase px-8 py-4 rounded-full shadow-2xl shadow-black/50 hover:scale-[1.04] active:scale-95 transition-all duration-200 cursor-pointer flex items-center gap-3"
               >
                 <span className="relative z-10">Enter Neural Console</span>
                 <ArrowRight className="w-4 h-4 relative z-10 group-hover:translate-x-1 transition-transform" />
@@ -299,37 +276,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/50 to-transparent"
                 />
               </button>
-
-              <button
-                onClick={handleLiveMonitor}
-                className="px-6 py-3.5 rounded-full text-xs sm:text-sm font-mono font-bold tracking-wider uppercase bg-[#1c0407]/90 hover:bg-[#2e070c] border border-[#4a070d] hover:border-[#FF4D5E] text-white transition-all flex items-center gap-2 shadow-lg hover:shadow-xl active:scale-95 cursor-pointer"
-              >
-                <Radio className="w-4 h-4 text-[#FF4D5E]" />
-                <span>Live Sentinel HUD</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setModalMode("reserve")}
-                className="px-5 py-3.5 rounded-full text-xs font-mono font-semibold tracking-wider text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                Allocation Access
-              </button>
             </div>
-          </div>
-
-          {/* Bottom Right Air-Gap Pill */}
-          <div className="hidden lg:flex absolute bottom-8 right-8 z-50 items-center gap-2 bg-[#1c0407]/80 backdrop-blur-md px-4 py-2 rounded-full border border-[#4a070d] text-xs font-mono text-[#AEB8C3] shadow-lg">
-            <ShieldCheck className="w-4 h-4 text-[#10B981]" />
-            <span className="text-white font-bold">Autonomous Defense Shield</span>
-            <span className="text-[#4a070d]">•</span>
-            <span>100% On-Device Air-Gap</span>
           </div>
         </section>
       </main>
-
-      {/* Allocation Action Modal */}
-      <ActionModal mode={modalMode} onClose={() => setModalMode(null)} />
     </div>
   );
 };
