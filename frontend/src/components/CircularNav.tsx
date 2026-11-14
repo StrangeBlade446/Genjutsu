@@ -118,7 +118,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
           <X className="w-5 h-5 text-[#FF4D5E]" />
         ) : (
           <div className="relative">
-            <GenjutsuEyeLogo size={28} isRotating={true} rotationSpeed="normal" />
+            <GenjutsuEyeLogo size={34} isRotating={true} rotationSpeed="normal" />
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#10B981] border border-black" />
           </div>
         )}

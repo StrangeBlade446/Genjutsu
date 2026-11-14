@@ -122,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="w-12 h-12 rounded-full bg-gradient-to-br from-[#4a070d] to-[#120204] flex items-center justify-center shadow-lg shadow-[#C52B3A]/20 border border-[#C52B3A]/40 text-white focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none cursor-pointer"
             aria-label="Genjutsu Home"
           >
-            <GenjutsuEyeLogo size={28} isRotating={true} rotationSpeed="normal" />
+            <GenjutsuEyeLogo size={34} isRotating={true} rotationSpeed="normal" />
           </motion.button>
 
           {/* Floating Tooltip Label */}
