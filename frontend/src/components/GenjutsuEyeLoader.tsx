@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import React, { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
 import { GenjutsuEyeLogo } from "./GenjutsuEyeLogo";
 
 interface GenjutsuEyeLoaderProps {
@@ -11,10 +11,14 @@ interface GenjutsuEyeLoaderProps {
 export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
   onComplete,
   isInitialLaunch = true,
-  minDurationMs = 3800, // Slower, majestic, cinematic timing
+  minDurationMs = 3800,
 }) => {
-  // Stages: 1=appear, 2=expand, 3=contract, 4=rotate-return, 5=reveal
-  const [stage, setStage] = useState<number>(1);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const eyeRef = useRef<HTMLDivElement | null>(null);
+  const ringOuterRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLDivElement | null>(null);
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+
   const [phaseText, setPhaseText] = useState<string>("INITIALIZING OPTICAL NEURAL INTERFACE");
 
   useEffect(() => {
@@ -27,131 +31,178 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
       return () => clearTimeout(t);
     }
 
-    const duration = isInitialLaunch ? minDurationMs : 2000;
-    const stage1Duration = duration * 0.28; // ~1060ms: Gaze at the detailed mechanical eye
-    const stage2Duration = duration * 0.28; // ~1060ms: Majestic full-screen expansion
-    const stage3Duration = duration * 0.22; // ~830ms: Controlled contraction
-    const stage4Duration = duration * 0.22; // ~830ms: High-precision rotation return
+    const durationSec = (isInitialLaunch ? minDurationMs : 2000) / 1000;
+    const stage1Duration = durationSec * 0.28;
+    const stage2Duration = durationSec * 0.28;
+    const stage3Duration = durationSec * 0.22;
+    const stage4Duration = durationSec * 0.22;
 
-    // Stage 1 -> 2: Expansion
-    const t1 = setTimeout(() => {
-      setStage(2);
-      setPhaseText("TRANSFORMATION SEQUENCE ACTIVE");
-    }, stage1Duration);
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        onComplete: () => {
+          gsap.to(containerRef.current, {
+            opacity: 0,
+            duration: 0.4,
+            ease: "power2.inOut",
+            onComplete,
+          });
+        },
+      });
+      timelineRef.current = tl;
 
-    // Stage 2 -> 3: Contraction
-    const t2 = setTimeout(() => {
-      setStage(3);
-      setPhaseText("ALIGNING BIOLOGICAL TOPOGRAPHY");
-    }, stage1Duration + stage2Duration);
+      // Stage 1: Stable inspection & calibration
+      tl.set(eyeRef.current, { scale: 0.85, rotation: 0, opacity: 0 });
+      tl.to(eyeRef.current, {
+        opacity: 1,
+        scale: 1.0,
+        rotation: 30,
+        duration: stage1Duration,
+        ease: "power2.out",
+        onStart: () => setPhaseText("OPTICAL MATRIX CALIBRATION"),
+      });
 
-    // Stage 3 -> 4: Rotating Return
-    const t3 = setTimeout(() => {
-      setStage(4);
-      setPhaseText("GENJUTSU SYNCHRONIZED");
-    }, stage1Duration + stage2Duration + stage3Duration);
+      // Stage 2: Majestic full-screen expansion (5.8x)
+      tl.to(
+        eyeRef.current,
+        {
+          scale: 5.8,
+          rotation: 180,
+          duration: stage2Duration,
+          ease: "power3.inOut",
+          onStart: () => setPhaseText("TRANSFORMATION SEQUENCE ACTIVE"),
+        },
+        `+=${0.05}`
+      );
+      tl.to(
+        textRef.current,
+        {
+          opacity: 0.1,
+          y: 20,
+          duration: stage2Duration * 0.6,
+          ease: "power2.inOut",
+        },
+        "<"
+      );
 
-    // Stage 4 -> 5: Complete & Reveal
-    const t4 = setTimeout(() => {
-      setStage(5);
-      setTimeout(onComplete, 350);
-    }, duration);
+      // Stage 3: Controlled geometric contraction (0.78x)
+      tl.to(
+        eyeRef.current,
+        {
+          scale: 0.78,
+          rotation: 300,
+          duration: stage3Duration,
+          ease: "power2.inOut",
+          onStart: () => setPhaseText("ALIGNING BIOLOGICAL TOPOGRAPHY"),
+        },
+        `+=${0.02}`
+      );
+      tl.to(
+        textRef.current,
+        {
+          opacity: 1,
+          y: 0,
+          duration: stage3Duration,
+          ease: "power2.out",
+        },
+        "<"
+      );
+
+      // Stage 4: High-precision rotating return into focal equilibrium
+      tl.to(
+        eyeRef.current,
+        {
+          scale: 1.0,
+          rotation: 360,
+          duration: stage4Duration,
+          ease: "expo.out",
+          onStart: () => setPhaseText("GENJUTSU SYNCHRONIZED"),
+        },
+        `+=${0.02}`
+      );
+
+      // Background decorative ring continuous rotation
+      gsap.to(ringOuterRef.current, {
+        rotation: 360,
+        duration: 25,
+        repeat: -1,
+        ease: "none",
+      });
+    }, containerRef);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        timelineRef.current?.progress(1);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-      clearTimeout(t4);
+      window.removeEventListener("keydown", handleKeyDown);
+      ctx.revert();
     };
   }, [isInitialLaunch, minDurationMs, onComplete]);
 
+  const handleSkip = () => {
+    if (timelineRef.current) {
+      timelineRef.current.progress(1);
+    } else {
+      onComplete();
+    }
+  };
+
   return (
-    <AnimatePresence>
-      {stage < 5 && (
-        <motion.div
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.45, ease: "easeInOut" }}
-          className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col items-center justify-center p-6 select-none overflow-hidden font-sans"
+    <div
+      ref={containerRef}
+      className="fixed inset-0 z-50 bg-[#F8F9FA] flex flex-col items-center justify-center p-6 select-none overflow-hidden font-sans"
+    >
+      {/* Subtle Geometric Reticles */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40">
+        <div className="w-[640px] h-[640px] rounded-full border border-[#E4E7EC]" />
+        <div
+          ref={ringOuterRef}
+          className="absolute w-[980px] h-[980px] rounded-full border border-dashed border-[#AEB8C3]/50"
+        />
+      </div>
+
+      {/* Central Eye Animated via GSAP Timeline */}
+      <div
+        ref={eyeRef}
+        className="relative z-10 flex items-center justify-center will-change-transform"
+      >
+        <GenjutsuEyeLogo size={130} isRotating={true} rotationSpeed="normal" />
+      </div>
+
+      {/* Branded Label & Dynamic Status */}
+      <div
+        ref={textRef}
+        className="mt-10 flex flex-col items-center text-center z-10 will-change-transform"
+      >
+        <div className="flex items-center gap-2 mb-2">
+          <span className="text-base font-black tracking-tighter text-[#17191D]">
+            GENJUTSU
+          </span>
+          <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#17191D] text-white font-bold">
+            BEYOND THE HUMAN INTERFACE
+          </span>
+        </div>
+        <p className="text-xs font-mono text-[#667085] tracking-widest uppercase">
+          {phaseText}
+        </p>
+      </div>
+
+      {/* Skip Bypass */}
+      <div className="absolute bottom-8 flex items-center justify-between w-full max-w-md px-6 z-20">
+        <button
+          onClick={handleSkip}
+          className="text-xs font-mono text-[#667085] hover:text-[#C52B3A] transition-colors py-1.5 px-3 rounded-xl hover:bg-white border border-transparent hover:border-[#E4E7EC] focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none"
         >
-          {/* Subtle Geometric Background Reticles */}
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-40">
-            <div className="w-[640px] h-[640px] rounded-full border border-[#E4E7EC]" />
-            <div className="absolute w-[980px] h-[980px] rounded-full border border-dashed border-[#AEB8C3]/40 animate-spin-very-slow" />
-          </div>
-
-          {/* Central Eye with Multi-Stage Scale and Rotation Transform */}
-          <motion.div
-            animate={{
-              scale:
-                stage === 1
-                  ? 1.0
-                  : stage === 2
-                  ? 5.8 // Dramatic full-screen viewport fill
-                  : stage === 3
-                  ? 0.78 // Contraction
-                  : 1.0, // Stable resting size
-              rotate:
-                stage === 1
-                  ? 0
-                  : stage === 2
-                  ? 120
-                  : stage === 3
-                  ? 240
-                  : 360,
-            }}
-            transition={{
-              type: "spring",
-              stiffness: stage === 2 ? 65 : 120, // Smoother, slower spring
-              damping: stage === 2 ? 14 : 18,
-              mass: 1.0,
-            }}
-            className="relative z-10 flex items-center justify-center"
-          >
-            <GenjutsuEyeLogo
-              size={130}
-              isRotating={true}
-              rotationSpeed={stage === 2 ? "fast" : "normal"}
-            />
-          </motion.div>
-
-          {/* Branded Label & Cinematic Subtitle */}
-          <motion.div
-            animate={{
-              opacity: stage === 2 ? 0.05 : 1,
-              y: stage === 2 ? 30 : 0,
-            }}
-            transition={{ duration: 0.4 }}
-            className="mt-10 flex flex-col items-center text-center z-10"
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-base font-black tracking-tighter text-[#17191D]">
-                GENJUTSU
-              </span>
-              <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#17191D] text-white font-bold">
-                BEYOND THE HUMAN INTERFACE
-              </span>
-            </div>
-            <p className="text-xs font-mono text-[#667085] tracking-widest uppercase">
-              {phaseText}
-            </p>
-          </motion.div>
-
-          {/* Skip Bypass Button */}
-          <div className="absolute bottom-8 flex items-center justify-between w-full max-w-md px-6">
-            <button
-              onClick={onComplete}
-              className="text-xs font-mono text-[#667085] hover:text-[#C52B3A] transition-colors py-1.5 px-3 rounded-xl hover:bg-white border border-transparent hover:border-[#E4E7EC] focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none"
-            >
-              Skip (Esc)
-            </button>
-            <span className="text-[10px] font-mono text-[#AEB8C3] tracking-widest">
-              AI TO HUMAN METAMORPHOSIS
-            </span>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          Skip (Esc)
+        </button>
+        <span className="text-[10px] font-mono text-[#AEB8C3] tracking-widest">
+          AI TO HUMAN METAMORPHOSIS
+        </span>
+      </div>
+    </div>
   );
 };
 

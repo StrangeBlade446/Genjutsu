@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
+import { CircularNav } from "./components/CircularNav";
 import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
@@ -110,6 +111,12 @@ const AppContent: React.FC = () => {
           loadSources();
         }}
         onNavigateWithEye={handleNavigateWithEye}
+      />
+
+      {/* 4. EXPANDABLE CIRCULAR NAVIGATION (MOTION + GSAP RADIAL ANIMATION) */}
+      <CircularNav
+        onNavigateWithEye={handleNavigateWithEye}
+        isConnected={isConnected}
       />
 
       {/* Floating Alert Toast Notification */}
