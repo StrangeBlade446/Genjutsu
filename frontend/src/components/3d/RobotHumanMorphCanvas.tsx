@@ -10,44 +10,42 @@ interface RobotHumanMorphCanvasProps {
   autoMorph?: boolean;
 }
 
-// 1. PROCEDURAL FALLBACK TEXTURES (Used while high-res images load)
+// 1. PROCEDURAL INITIAL FALLBACK TEXTURES (Used instantly while image loads)
 function createFallbackTexture(type: "robot" | "human"): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 1024;
-  c.height = 1024;
+  c.height = 1536;
   const ctx = c.getContext("2d")!;
 
   if (type === "robot") {
-    const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
-    grad.addColorStop(0, "#0F1115");
-    grad.addColorStop(0.5, "#1A1D24");
-    grad.addColorStop(1, "#0A0B0E");
+    const grad = ctx.createLinearGradient(0, 0, 1024, 1536);
+    grad.addColorStop(0, "#08090C");
+    grad.addColorStop(0.5, "#15181F");
+    grad.addColorStop(1, "#050608");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 1024);
+    ctx.fillRect(0, 0, 1024, 1536);
 
-    // Glowing Orange cybernetic lines
     ctx.strokeStyle = "#FF6B00";
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 8;
     ctx.shadowColor = "#FF8800";
-    ctx.shadowBlur = 15;
-    ctx.beginPath();
-    ctx.moveTo(350, 200); ctx.lineTo(420, 500); ctx.lineTo(380, 800);
-    ctx.moveTo(674, 200); ctx.lineTo(604, 500); ctx.lineTo(644, 800);
-    ctx.stroke();
-  } else {
-    const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
-    grad.addColorStop(0, "#121A28");
-    grad.addColorStop(0.5, "#25334A");
-    grad.addColorStop(1, "#0E1522");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 1024);
-
-    // Cyber blue LED accent
-    ctx.fillStyle = "#00A3FF";
-    ctx.shadowColor = "#00D1FF";
     ctx.shadowBlur = 20;
     ctx.beginPath();
-    ctx.moveTo(700, 600); ctx.lineTo(760, 680); ctx.lineTo(640, 680);
+    ctx.moveTo(512, 250); ctx.lineTo(512, 500);
+    ctx.moveTo(420, 350); ctx.lineTo(604, 350);
+    ctx.stroke();
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 1024, 1536);
+    grad.addColorStop(0, "#0A0E18");
+    grad.addColorStop(0.5, "#182333");
+    grad.addColorStop(1, "#070B13");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 1536);
+
+    ctx.fillStyle = "#00A3FF";
+    ctx.shadowColor = "#00D1FF";
+    ctx.shadowBlur = 25;
+    ctx.beginPath();
+    ctx.moveTo(512, 380); ctx.lineTo(550, 440); ctx.lineTo(474, 440);
     ctx.closePath();
     ctx.fill();
   }
@@ -58,7 +56,7 @@ function createFallbackTexture(type: "robot" | "human"): THREE.CanvasTexture {
   return tex;
 }
 
-// 2. INNER 3D AVATAR SCENE (REACT THREE FIBER + MORPH DISPLACEMENT + GLSL SHADER)
+// 2. INNER 3D FULL-BODY AVATAR MESH WITH ROTATING CURSOR TRACKING
 interface AvatarSceneProps {
   morphValue: number;
   mousePos: { x: number; y: number };
@@ -74,22 +72,24 @@ const AvatarMesh: React.FC<AvatarSceneProps> = ({
 }) => {
   const meshRef = useRef<THREE.Mesh>(null);
 
-  // 3D Curved Portrait Mesh Geometry (High vertex density for smooth 3D depth morphing)
+  // High-Resolution 3D Surface Geometry (3.3 width x 5.0 height matches 2:3 aspect ratio)
   const geometry = useMemo(() => {
-    // 2.8 width x 4.2 height with 220x220 subdivisions
-    const geo = new THREE.PlaneGeometry(2.8, 4.2, 220, 220);
+    const geo = new THREE.PlaneGeometry(3.3, 5.0, 240, 240);
     const pos = geo.attributes.position;
-    // Subtly curve the plane backwards along the edges for an organic 3D volumetric bust curvature
+
+    // Sculpt gentle volumetric cylindrical curvature for true 3D spatial presence
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
-      const z = -Math.pow(x / 1.4, 2) * 0.32;
-      pos.setZ(i, z);
+      const y = pos.getY(i);
+      // Horizontal barrel curve + subtle vertical taper
+      const zCurve = -Math.pow(x / 1.65, 2) * 0.35 - Math.pow((y - 0.2) / 2.5, 2) * 0.12;
+      pos.setZ(i, zCurve);
     }
     geo.computeVertexNormals();
     return geo;
   }, []);
 
-  // Custom GLSL Shader Material for 3D Photorealistic Avatar Morphing
+  // Custom GLSL 3D Metamorphosis Shader
   const morphMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
       uniforms: {
@@ -111,17 +111,17 @@ const AvatarMesh: React.FC<AvatarSceneProps> = ({
           vUv = uv;
           vNormal = normalize(normalMatrix * normal);
 
-          // Sample luminance values to construct 3D depth displacement
+          // Sample luminance values to construct physical 3D relief
           vec4 rCol = texture2D(u_robotTex, uv);
           vec4 hCol = texture2D(u_humanTex, uv);
 
-          // Robot displacement: angular chiseled armor relief
+          // Robot displacement: prominent armor plates, visor, shoulders
           float rLum = dot(rCol.rgb, vec3(0.299, 0.587, 0.114));
-          float robotDepth = rLum * 0.34;
+          float robotDepth = rLum * 0.32;
 
-          // Human displacement: organic facial & collar relief
+          // Human displacement: suit lapels, tie, facial structure, collar
           float hLum = dot(hCol.rgb, vec3(0.299, 0.587, 0.114));
-          float humanDepth = hLum * 0.28;
+          float humanDepth = hLum * 0.26;
 
           // Dynamically morph the 3D surface vertices between Robot & Human depth
           float morphedDepth = mix(robotDepth, humanDepth, u_morph);
@@ -141,39 +141,39 @@ const AvatarMesh: React.FC<AvatarSceneProps> = ({
         varying vec3 vPosition;
 
         void main() {
-          vec3 lightDir = normalize(vec3(0.65, 0.75, 1.0));
+          vec3 lightDir = normalize(vec3(0.6, 0.8, 1.0));
           float diff = max(dot(vNormal, lightDir), 0.0);
 
           vec4 robotCol = texture2D(u_robotTex, vUv);
           vec4 humanCol = texture2D(u_humanTex, vUv);
 
-          // Organic diagonal sweeping transformation wavefront with harmonic ripples
-          float wave = sin(vPosition.y * 6.0 + u_time * 2.0) * 0.06 + cos(vPosition.x * 4.5) * 0.03;
-          float threshold = (vPosition.x * 0.55 + 0.5) + wave;
+          // Organic sweeping transformation wavefront with harmonic ripples
+          float wave = sin(vPosition.y * 5.0 + u_time * 2.2) * 0.05 + cos(vPosition.x * 4.0) * 0.03;
+          float threshold = (vPosition.x * 0.52 + 0.5) + wave;
           float blend = smoothstep(u_morph - 0.12, u_morph + 0.12, threshold);
 
-          // 0.0 = Robot Avatar, 1.0 = Human (Connor RK800)
+          // 0.0 = Robot Avatar, 1.0 = Connor RK800 Android
           float humanWeight = 1.0 - blend;
           vec4 finalColor = mix(robotCol, humanCol, humanWeight);
 
-          // Energetic glowing ionization seam line at the metamorphosis boundary
+          // Energetic glowing ionization seam line along the active boundary
           float edgeDist = abs(threshold - u_morph);
-          if (edgeDist < 0.05 && u_morph > 0.01 && u_morph < 0.99) {
-            float pulse = 1.0 - edgeDist / 0.05;
-            // Glowing transition edge: amber-orange to cyber-blue
-            vec3 seamColor = mix(vec3(1.0, 0.42, 0.0), vec3(0.0, 0.64, 1.0), humanWeight);
-            finalColor.rgb = mix(finalColor.rgb, seamColor * 1.9, pulse * 0.95);
+          if (edgeDist < 0.048 && u_morph > 0.01 && u_morph < 0.99) {
+            float pulse = 1.0 - edgeDist / 0.048;
+            // Metamorphic seam glow: transition from amber-orange to cyber-blue
+            vec3 seamColor = mix(vec3(1.0, 0.42, 0.0), vec3(0.0, 0.65, 1.0), humanWeight);
+            finalColor.rgb = mix(finalColor.rgb, seamColor * 1.95, pulse * 0.95);
           }
 
-          // Specular highlights reacting with morphed surface
+          // Specular highlights reacting with 3D morphed relief
           vec3 viewDir = normalize(-vPosition);
           vec3 halfDir = normalize(lightDir + viewDir);
           float spec = pow(max(dot(vNormal, halfDir), 0.0), mix(32.0, 16.0, humanWeight));
-          finalColor.rgb = finalColor.rgb * (0.45 + diff * 0.55) + vec3(0.8) * spec * 0.25;
+          finalColor.rgb = finalColor.rgb * (0.45 + diff * 0.55) + vec3(0.85) * spec * 0.22;
 
-          // Soft feathered alpha vignette around the edges for seamless background blending
-          float edgeX = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
-          float edgeY = smoothstep(0.0, 0.08, vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y));
+          // Feathered vignette around edges for seamless background blending
+          float edgeX = smoothstep(0.0, 0.07, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
+          float edgeY = smoothstep(0.0, 0.07, vUv.y) * (1.0 - smoothstep(0.93, 1.0, vUv.y));
           float alpha = edgeX * edgeY;
 
           gl_FragColor = vec4(finalColor.rgb, finalColor.a * alpha);
@@ -189,23 +189,23 @@ const AvatarMesh: React.FC<AvatarSceneProps> = ({
     morphMaterial.uniforms.u_morph.value = morphValue;
     morphMaterial.uniforms.u_time.value = state.clock.getElapsedTime();
 
-    // 2. Cinematic 3D Parallax & Idle Floating Motion
+    // 2. ROTATING CURSOR TRACKING (3D Perspective Yaw, Pitch, and Parallax Sway)
     if (meshRef.current) {
-      meshRef.current.rotation.y = THREE.MathUtils.lerp(
-        meshRef.current.rotation.y,
-        mousePos.x * 0.22 + Math.sin(state.clock.elapsedTime * 0.6) * 0.02,
-        0.05
-      );
-      meshRef.current.rotation.x = THREE.MathUtils.lerp(
-        meshRef.current.rotation.x,
-        -mousePos.y * 0.14,
-        0.05
-      );
-      meshRef.current.position.y = Math.sin(state.clock.elapsedTime * 1.2) * 0.03;
+      // Rotate mesh to face and track cursor
+      const targetRotY = mousePos.x * 0.48 + Math.sin(state.clock.elapsedTime * 0.5) * 0.02;
+      const targetRotX = -mousePos.y * 0.26;
+      meshRef.current.rotation.y = THREE.MathUtils.lerp(meshRef.current.rotation.y, targetRotY, 0.07);
+      meshRef.current.rotation.x = THREE.MathUtils.lerp(meshRef.current.rotation.x, targetRotX, 0.07);
+
+      // Parallax translation
+      const targetPosX = mousePos.x * 0.22;
+      const targetPosY = -0.05 + mousePos.y * 0.14 + Math.sin(state.clock.elapsedTime * 1.2) * 0.025;
+      meshRef.current.position.x = THREE.MathUtils.lerp(meshRef.current.position.x, targetPosX, 0.06);
+      meshRef.current.position.y = THREE.MathUtils.lerp(meshRef.current.position.y, targetPosY, 0.06);
     }
   });
 
-  return <mesh ref={meshRef} geometry={geometry} material={morphMaterial} position={[0, 0, 0]} />;
+  return <mesh ref={meshRef} geometry={geometry} material={morphMaterial} position={[0, -0.05, 0]} />;
 };
 
 // 3. MAIN EXPORTED COMPONENT (CLEAN, PROFESSIONAL, NO DEBUG SPECIFICATIONS)
@@ -264,7 +264,7 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
     isAutoRef.current = isAutoActive;
   }, [isAutoActive]);
 
-  // Mouse Parallax
+  // Global Rotating Cursor Tracking Event Listener
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
       const x = (e.clientX / window.innerWidth) * 2 - 1;
@@ -275,7 +275,7 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, []);
 
-  // Automatic Majestic Transformation Loop
+  // Automatic Metamorphosis Oscillation Loop
   useEffect(() => {
     let animId: number;
     let startTime = performance.now();
@@ -283,7 +283,7 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
     const loop = (now: number) => {
       if (isAutoRef.current) {
         const elapsed = (now - startTime) * 0.001;
-        // Smooth 9-second sine oscillation
+        // Smooth 9-second oscillation cycle
         const val = (Math.sin(elapsed * 0.7 - Math.PI / 2) + 1.0) * 0.5;
         morphRef.current = val;
         setLocalMorph(val);
@@ -321,19 +321,19 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
     <div
       className={`relative w-full h-full min-h-[550px] lg:min-h-[700px] flex items-center justify-center select-none overflow-hidden ${className}`}
     >
-      {/* 1. React Three Fiber Canvas Rendering 3D Morphing Avatar */}
+      {/* 1. React Three Fiber Canvas with 3D Rotating Avatar & Lighting */}
       <Canvas
-        camera={{ position: [0, 0, 4.0], fov: 42, near: 0.1, far: 50 }}
+        camera={{ position: [0, 0, 4.6], fov: 45, near: 0.1, far: 50 }}
         gl={{
           antialias: true,
           alpha: true,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.1,
+          toneMappingExposure: 1.15,
         }}
         className="w-full h-full"
       >
-        <ambientLight intensity={1.4} />
+        <ambientLight intensity={1.3} />
         <directionalLight position={[2.5, 3.5, 3.0]} intensity={1.8} />
         <directionalLight position={[-2.5, 1.0, 2.0]} intensity={1.2} color="#00A3FF" />
         <directionalLight position={[0.0, -2.5, -1.5]} intensity={2.0} color="#FF6B00" />
@@ -346,10 +346,10 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
         />
       </Canvas>
 
-      {/* 2. Sleek Professional Minimalist Transformation Controls (Zero Debug Specifications) */}
+      {/* 2. Sleek Minimalist Metamorphosis Controller (No Debug Specifications) */}
       <div className="absolute bottom-6 left-4 right-4 flex flex-col items-center justify-center gap-2 z-20 pointer-events-auto">
         <div className="flex items-center gap-3.5 bg-white/90 backdrop-blur-xl px-5 py-2.5 rounded-full border border-[#E4E7EC] shadow-genjutsu w-full max-w-sm">
-          {/* Robot State Button */}
+          {/* Cyborg State Button */}
           <button
             onClick={() => handleSetState(0.0)}
             className={`px-3 py-1 rounded-full text-xs font-mono font-bold transition-all cursor-pointer ${
@@ -387,7 +387,7 @@ export const RobotHumanMorphCanvas: React.FC<RobotHumanMorphCanvasProps> = ({
             HUMAN
           </button>
 
-          {/* Minimalist Autopilot Toggle */}
+          {/* Autopilot Toggle */}
           <button
             onClick={() => setIsAutoActive(!isAutoActive)}
             className={`text-[10px] font-mono px-2.5 py-1 rounded-full font-bold transition-all border cursor-pointer ${

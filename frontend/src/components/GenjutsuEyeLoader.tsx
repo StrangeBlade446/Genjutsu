@@ -11,7 +11,7 @@ interface GenjutsuEyeLoaderProps {
 export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
   onComplete,
   isInitialLaunch = true,
-  minDurationMs = 2500, // Exactly 2.5s long
+  minDurationMs = 1500, // Calibrated exactly to 1.5s as requested
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const eyeRef = useRef<HTMLDivElement | null>(null);
@@ -19,7 +19,7 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
   const textRef = useRef<HTMLDivElement | null>(null);
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
 
-  const [phaseText, setPhaseText] = useState<string>("INITIALIZING OPTICAL NEURAL INTERFACE");
+  const [phaseText, setPhaseText] = useState<string>("SYNCHRONIZING OPTICAL NEURAL MATRIX");
 
   useEffect(() => {
     const prefersReducedMotion = window.matchMedia(
@@ -27,22 +27,22 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
     ).matches;
 
     if (prefersReducedMotion) {
-      const t = setTimeout(onComplete, 250);
+      const t = setTimeout(onComplete, 150);
       return () => clearTimeout(t);
     }
 
-    const durationSec = (minDurationMs || 2500) / 1000;
-    const stage1Duration = durationSec * 0.28; // ~0.70s: calibration
-    const stage2Duration = durationSec * 0.28; // ~0.70s: full viewport expansion
-    const stage3Duration = durationSec * 0.22; // ~0.55s: contraction
-    const stage4Duration = durationSec * 0.22; // ~0.55s: equilibrium return
+    const durationSec = (minDurationMs || 1500) / 1000; // 1.5s
+    const stage1Duration = durationSec * 0.26; // ~0.39s: calibration
+    const stage2Duration = durationSec * 0.30; // ~0.45s: full-viewport expansion
+    const stage3Duration = durationSec * 0.22; // ~0.33s: contraction
+    const stage4Duration = durationSec * 0.22; // ~0.33s: snap equilibrium
 
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         onComplete: () => {
           gsap.to(containerRef.current, {
             opacity: 0,
-            duration: 0.35,
+            duration: 0.25,
             ease: "power2.inOut",
             onComplete,
           });
@@ -50,18 +50,18 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
       });
       timelineRef.current = tl;
 
-      // Stage 1: Stable inspection & calibration
-      tl.set(eyeRef.current, { scale: 0.85, rotation: 0, opacity: 0 });
+      // Stage 1: Initial Calibration
+      tl.set(eyeRef.current, { scale: 0.88, rotation: 0, opacity: 0 });
       tl.to(eyeRef.current, {
         opacity: 1,
         scale: 1.0,
-        rotation: 30,
+        rotation: 40,
         duration: stage1Duration,
         ease: "power2.out",
         onStart: () => setPhaseText("OPTICAL MATRIX CALIBRATION"),
       });
 
-      // Stage 2: Majestic full-screen expansion (5.8x)
+      // Stage 2: Majestic Full-Screen Expansion (5.8x)
       tl.to(
         eyeRef.current,
         {
@@ -71,20 +71,20 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
           ease: "power3.inOut",
           onStart: () => setPhaseText("TRANSFORMATION SEQUENCE ACTIVE"),
         },
-        `+=${0.02}`
+        `+=${0.01}`
       );
       tl.to(
         textRef.current,
         {
-          opacity: 0.08,
-          y: 20,
+          opacity: 0.05,
+          y: 15,
           duration: stage2Duration * 0.6,
           ease: "power2.inOut",
         },
         "<"
       );
 
-      // Stage 3: Controlled geometric contraction (0.78x)
+      // Stage 3: Controlled Geometric Contraction (0.78x)
       tl.to(
         eyeRef.current,
         {
@@ -92,9 +92,9 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
           rotation: 300,
           duration: stage3Duration,
           ease: "power2.inOut",
-          onStart: () => setPhaseText("ALIGNING BIOLOGICAL TOPOGRAPHY"),
+          onStart: () => setPhaseText("ALIGNING TOPOGRAPHY"),
         },
-        `+=${0.02}`
+        `+=${0.01}`
       );
       tl.to(
         textRef.current,
@@ -107,7 +107,7 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
         "<"
       );
 
-      // Stage 4: High-precision rotating return into focal equilibrium
+      // Stage 4: High-Precision Equilibrium Return
       tl.to(
         eyeRef.current,
         {
@@ -115,15 +115,15 @@ export const GenjutsuEyeLoader: React.FC<GenjutsuEyeLoaderProps> = ({
           rotation: 360,
           duration: stage4Duration,
           ease: "expo.out",
-          onStart: () => setPhaseText("GENJUTSU SYNCHRONIZED"),
+          onStart: () => setPhaseText("GENJUTSU READY"),
         },
-        `+=${0.02}`
+        `+=${0.01}`
       );
 
-      // Background decorative ring continuous rotation
+      // Ambient outer ring rotation
       gsap.to(ringOuterRef.current, {
         rotation: 360,
-        duration: 25,
+        duration: 18,
         repeat: -1,
         ease: "none",
       });

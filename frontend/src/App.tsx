@@ -84,21 +84,21 @@ const AppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#17191D] flex relative selection:bg-[#C52B3A] selection:text-white font-sans">
-      {/* 1. CINEMATIC EYE CALIBRATION LOADER (2.5s DURATION) */}
+      {/* 1. CINEMATIC EYE CALIBRATION LOADER (1.5s DURATION) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
           onComplete={handleCalibrationComplete}
           isInitialLaunch={true}
-          minDurationMs={2500}
+          minDurationMs={1500}
         />
       )}
 
-      {/* 2. EYE TRANSITION LOADER ON ROUTE SWITCH (2.5s DURATION) */}
+      {/* 2. EYE TRANSITION LOADER ON ROUTE SWITCH (1.5s DURATION) */}
       {pendingNavTarget && (
         <GenjutsuEyeLoader
           onComplete={handleNavTransitionComplete}
           isInitialLaunch={false}
-          minDurationMs={2500}
+          minDurationMs={1500}
         />
       )}
 
