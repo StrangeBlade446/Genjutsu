@@ -16,6 +16,12 @@ import {
   AlertTriangle,
   Wifi,
   WifiOff,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  AudioWaveform,
+  Keyboard,
+  Shield,
 } from "lucide-react";
 import {
   AlertItem,
@@ -44,6 +50,92 @@ interface DashboardPageProps {
   sources: CaptureSource[];
   isConnected: boolean;
   onRefresh: () => void;
+}
+
+export interface ObservatorySummary {
+  headline: string;
+  subline: string;
+  tone: "safe" | "info" | "warning" | "danger";
+  nextLabel: string;
+  nextRoute: string;
+}
+
+export function deriveObservatorySummary(
+  status: SystemStatus | null,
+  core: CoreStatus | null,
+  openIncidents: number
+): ObservatorySummary {
+  const isCaptureRunning = Boolean(status?.monitoring?.active);
+  const monitoringEnabled = Boolean(core?.monitoring_enabled ?? status?.monitoring_enabled);
+  const loadedModels = status?.models?.loaded ?? 0;
+  const installedModels = status?.models?.installed ?? 0;
+
+  if (status?.monitoring?.last_error) {
+    return {
+      headline: "Capture pipeline error detected",
+      subline: status.monitoring.last_error,
+      tone: "danger",
+      nextLabel: "Inspect Scope",
+      nextRoute: "/scope",
+    };
+  }
+
+  if (openIncidents > 0) {
+    return {
+      headline: `${openIncidents} open security ${openIncidents === 1 ? "incident" : "incidents"} requiring triage`,
+      subline: "Review correlated evidence and apply reversible operator actions in Shield.",
+      tone: "danger",
+      nextLabel: "Triage in Shield",
+      nextRoute: "/shield",
+    };
+  }
+
+  if (isCaptureRunning) {
+    if (loadedModels === 0) {
+      return {
+        headline: "Live capture active, but detectors are not loaded",
+        subline: "Frames or audio are captured without loaded local AI weights.",
+        tone: "warning",
+        nextLabel: "Load Detectors",
+        nextRoute: "/settings",
+      };
+    }
+    return {
+      headline: "Live scoped monitoring active",
+      subline: `Capturing ${status?.active_source_scope || "scoped source"} with ${loadedModels}/${installedModels} detectors loaded.`,
+      tone: "safe",
+      nextLabel: "View Live Vision",
+      nextRoute: "/vision",
+    };
+  }
+
+  if (installedModels === 0) {
+    return {
+      headline: "Local detectors not configured",
+      subline: "Install or verify local AI model weights before running automated detection.",
+      tone: "warning",
+      nextLabel: "Configure Models",
+      nextRoute: "/settings",
+    };
+  }
+
+  if (!monitoringEnabled) {
+    return {
+      headline: "Live monitoring paused (safe default)",
+      subline: "No screen or call audio is captured until you grant live consent or run offline forensics.",
+      tone: "info",
+      nextLabel: "Configure Scope",
+      nextRoute: "/scope",
+    };
+  }
+
+  return {
+    headline: "System ready — awaiting scoped capture",
+    subline: `${loadedModels}/${installedModels} detectors loaded and live consent enabled. Select a source below to begin.`,
+    tone: "info",
+    nextLabel: "Open Vision",
+    nextRoute: "/vision",
+  };
 }
 
 const DOMAIN_CONFIGS = [
@@ -85,6 +177,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [chosenScope, setChosenScope] = useState<SourceScope>("protected_communication");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showIdentityDetails, setShowIdentityDetails] = useState(false);
 
   const loadObservatory = useCallback(async () => {
     try {
@@ -105,6 +198,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const isCaptureRunning = Boolean(status?.monitoring?.active);
   const monitoringEnabled = Boolean(core?.monitoring_enabled ?? status?.monitoring_enabled);
+  const summary = deriveObservatorySummary(status, core, openIncidents);
 
   const handleToggleMonitoringMaster = async () => {
     setBusy(true);
@@ -202,47 +296,83 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       )}
 
-      {/* Command Strip: Windows Identity + Scoped Capture Launcher */}
-      <section aria-label="Session Binding and Scoped Capture" className="gj-hud-panel p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--gj-border-subtle)]">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)] flex items-center justify-center border border-[var(--gj-border)]">
-              <UserCheck className="w-4 h-4" aria-hidden="true" />
+      {/* Operational Posture Strip: Live Status, Readiness, Next Action, & Scoped Capture */}
+      <section aria-label="Operational Posture and Scoped Capture" className="gj-hud-panel p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[var(--gj-border-subtle)]">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`gj-pill ${toneClasses(summary.tone)}`}>
+                {isCaptureRunning ? "Monitoring Active" : monitoringEnabled ? "Consent Enabled" : "Safe Idle"}
+              </span>
+              <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+                Detectors {status?.models?.loaded ?? 0}/{status?.models?.installed ?? 0}
+              </span>
+              <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+                Incidents {openIncidents}
+              </span>
             </div>
-            <div>
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)]">
-                Bound Windows Profile ({core?.identity?.hostname || "local"})
-              </div>
-              <div className="text-sm font-bold text-[var(--gj-text)] flex items-center gap-2">
-                <span>{core?.identity?.account_name || "Resolving session..."}</span>
-                <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
-                  {core?.identity?.is_local_admin ? "Elevated" : "Standard"}
-                </span>
-              </div>
-              <div className="text-[11px] font-mono text-[var(--gj-text-muted)] truncate">
-                SID {core?.identity?.user_sid || "pending"}
-              </div>
+            <h2 className="text-base font-bold text-[var(--gj-text)] tracking-tight">
+              {summary.headline}
+            </h2>
+            <p className="text-xs text-[var(--gj-text-secondary)] leading-relaxed">
+              {summary.subline}
+            </p>
+            <div className="pt-1 flex flex-wrap items-center gap-3 text-[11px] font-mono text-[var(--gj-text-muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <UserCheck className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                <span>{core?.identity?.account_name || "Local session"}</span>
+                <span>({core?.identity?.is_local_admin ? "Elevated" : "Standard"})</span>
+              </span>
+              <button
+                type="button"
+                aria-expanded={showIdentityDetails}
+                onClick={() => setShowIdentityDetails((v) => !v)}
+                className="inline-flex items-center gap-1 text-[var(--gj-text-secondary)] hover:text-[var(--gj-text)] underline-offset-2 hover:underline cursor-pointer"
+              >
+                {showIdentityDetails ? (
+                  <ChevronDown className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span>Session details</span>
+              </button>
             </div>
+            {showIdentityDetails && (
+              <div className="gj-card-muted px-3 py-2 text-[11px] font-mono text-[var(--gj-text-muted)] flex flex-wrap gap-x-4 gap-y-1">
+                <span>Host: {core?.identity?.hostname || "local"}</span>
+                <span>SID: {core?.identity?.user_sid || "pending"}</span>
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            disabled={busy}
-            aria-pressed={monitoringEnabled}
-            onClick={handleToggleMonitoringMaster}
-            className={`gj-btn-secondary ${
-              monitoringEnabled
-                ? "border-[var(--gj-emerald)] text-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)]"
-                : ""
-            }`}
-          >
-            {monitoringEnabled ? (
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-            ) : (
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>{monitoringEnabled ? "Live Consent: ON" : "Live Consent: OFF (Safe Default)"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => navigate(summary.nextRoute)}
+              className="gj-btn-secondary"
+            >
+              <span>{summary.nextLabel}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={monitoringEnabled}
+              onClick={handleToggleMonitoringMaster}
+              className={`gj-btn-secondary ${
+                monitoringEnabled
+                  ? "border-[var(--gj-emerald)] text-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)]"
+                  : ""
+              }`}
+            >
+              {monitoringEnabled ? (
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{monitoringEnabled ? "Live Consent: ON" : "Live Consent: OFF"}</span>
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -456,9 +586,50 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
 
             {alerts.length === 0 ? (
-              <div className="gj-card-muted p-6 text-center text-xs text-[var(--gj-text-muted)] space-y-2">
-                <CheckCircle2 className="w-5 h-5 mx-auto text-[var(--gj-emerald)]" aria-hidden="true" />
-                <p>No active alerts recorded. Use Vision, Echo, Cadence, or Sentinel to begin inspection.</p>
+              <div className="gj-card-muted p-5 text-xs text-[var(--gj-text-secondary)] space-y-3">
+                <div className="flex items-center gap-2 font-bold text-[var(--gj-text)]">
+                  <Shield className="w-4 h-4 text-[var(--gj-text-muted)]" aria-hidden="true" />
+                  <span>No Recent Alerts or Evidence</span>
+                </div>
+                <p className="text-[11px] text-[var(--gj-text-muted)] leading-relaxed">
+                  {isCaptureRunning
+                    ? "Live capture is running; no anomalies have been flagged yet."
+                    : "No live capture or forensic scan has emitted alerts in this session."}
+                </p>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/vision")}
+                    className="gj-btn-secondary justify-start"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                    <span>Inspect Video</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/echo")}
+                    className="gj-btn-secondary justify-start"
+                  >
+                    <AudioWaveform className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                    <span>Inspect Audio</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/cadence")}
+                    className="gj-btn-secondary justify-start"
+                  >
+                    <Keyboard className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                    <span>Verify Cadence</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/sentinel")}
+                    className="gj-btn-secondary justify-start"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                    <span>Scan Host</span>
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-2.5 max-h-[460px] overflow-y-auto gj-scroll-thin pr-1">
