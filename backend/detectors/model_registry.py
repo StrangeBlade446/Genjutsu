@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,45 @@ from typing import Any
 import yaml
 
 from backend.config import ROOT, Settings
+
+
+def _hf_cache_roots(models_dir: Path) -> list[Path]:
+    roots = [models_dir / "hub"]
+    hf_hub_cache = os.environ.get("HF_HUB_CACHE")
+    if hf_hub_cache:
+        roots.append(Path(hf_hub_cache))
+    hf_home = os.environ.get("HF_HOME")
+    if hf_home:
+        roots.append(Path(hf_home) / "hub")
+    roots.append(Path.home() / ".cache" / "huggingface" / "hub")
+    # Deduplicate preserving order
+    seen: set[Path] = set()
+    out: list[Path] = []
+    for r in roots:
+        resolved = r.expanduser()
+        if resolved not in seen:
+            seen.add(resolved)
+            out.append(resolved)
+    return out
+
+
+def _snapshot_has_weights(repo_dir: Path, fmt: str) -> bool:
+    snapshots = repo_dir / "snapshots"
+    if not snapshots.exists():
+        return False
+    weight_globs = {
+        "safetensors": ("*.safetensors",),
+        "ctranslate2": ("model.bin", "*.bin"),
+        "pth": ("*.pth", "*.pt", "*.bin"),
+        "pickle-pth": ("*.pth", "*.pt"),
+    }.get(fmt, ("*.safetensors", "*.bin", "*.pth", "*.onnx"))
+    for snap in snapshots.iterdir():
+        if not snap.is_dir():
+            continue
+        for pat in weight_globs:
+            if any(snap.glob(pat)):
+                return True
+    return False
 
 
 @dataclass
@@ -36,7 +76,18 @@ class ModelCard:
     device: str = "cpu"
 
     def as_dict(self) -> dict[str, Any]:
-        return self.__dict__.copy()
+        modality_map = {
+            "video_deepfake": "video",
+            "audio_spoof": "audio",
+            "transcription": "speech",
+        }
+        d = self.__dict__.copy()
+        d["modality"] = modality_map.get(self.task, self.task)
+        d["framework"] = self.architecture
+        d["size_mb"] = int((self.hardware or {}).get("ram_mb") or 0)
+        d["description"] = " ".join(self.limitations[:1]) if self.limitations else self.architecture
+        d["error"] = self.last_error
+        return d
 
 
 class ModelRegistry:
@@ -73,26 +124,44 @@ class ModelRegistry:
 
     def refresh_installed(self) -> None:
         models_dir = self.settings.models_path()
-        hf_home = models_dir / "hub"
+        cache_roots = _hf_cache_roots(models_dir)
         for card in self.cards.values():
             if card.format in {"none", ""} or card.checkpoint_id == "none":
                 card.installed = True
-                card.health = "heuristic_ready" if not card.loaded else card.health
+                card.health = "loaded" if card.loaded else "heuristic_ready"
                 continue
             if str(card.checkpoint_id).startswith("local:"):
                 local = ROOT / str(card.checkpoint_id).split("local:", 1)[1]
                 card.installed = local.is_file()
-                card.health = "installed" if card.installed else "weights_missing"
+                if card.loaded:
+                    card.health = "loaded"
+                elif card.last_error:
+                    card.health = "error"
+                else:
+                    card.health = "installed_not_loaded" if card.installed else "weights_missing"
                 continue
-            # Hugging Face cache snippet or explicit folder
+
             slug = str(card.checkpoint_id).replace("/", "--")
             cached = False
-            if hf_home.exists():
-                cached = any(hf_home.glob(f"models--{slug}*"))
+            for hf_home in cache_roots:
+                if not hf_home.exists():
+                    continue
+                for repo_dir in hf_home.glob(f"models--{slug}*"):
+                    if repo_dir.is_dir() and _snapshot_has_weights(repo_dir, card.format):
+                        cached = True
+                        break
+                if cached:
+                    break
+
             explicit = models_dir / card.id
-            card.installed = cached or explicit.exists()
+            if not cached and explicit.exists():
+                cached = any(explicit.glob("*"))
+
+            card.installed = cached
             if card.loaded:
                 card.health = "loaded"
+            elif card.last_error:
+                card.health = "error"
             elif card.installed:
                 card.health = "installed_not_loaded"
             else:

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 import numpy as np
 
+from backend.detectors.audio.preprocess import pad_or_trim, resample_linear
 from backend.detectors.fusion import DetectorResult
 from backend.detectors.model_registry import ModelRegistry
 from backend.detectors.video.preprocess import (
@@ -268,15 +270,26 @@ class InferenceRuntime:
         try:
             import torch
 
+            started = time.perf_counter()
             bundle = self._models[model_id]
             extractor = bundle["extractor"]
             model = bundle["model"]
             device = bundle["device"]
-            scores = []
-            for wave in windows:
+            target_sr = int(card.input.get("sample_rate", 16000))
+            scores: list[float] = []
+            segments: list[dict[str, Any]] = []
+            win_sec = float(self.registry.settings.media.audio_window_seconds)
+            hop_sec = win_sec / 2.0
+            for idx, wave in enumerate(windows):
+                arr = np.asarray(wave, dtype=np.float32).reshape(-1)
+                if sample_rate != target_sr and arr.size > 0:
+                    arr = resample_linear(arr, sample_rate, target_sr)
+                # Ensure minimum receptive-field length (0.1s = 1600 samples at 16kHz)
+                if arr.size < max(400, target_sr // 10):
+                    arr = pad_or_trim(arr, max(400, target_sr // 10))
                 inputs = extractor(
-                    wave,
-                    sampling_rate=sample_rate,
+                    arr,
+                    sampling_rate=target_sr,
                     return_tensors="pt",
                     padding=True,
                 )
@@ -284,13 +297,18 @@ class InferenceRuntime:
                 with torch.no_grad():
                     logits = model(**inputs).logits[0]
                     probs = torch.softmax(logits, dim=-1)
-                scores.append(_fake_class_score(model, probs))
+                sc = _fake_class_score(model, probs)
+                scores.append(sc)
+                start_s = round(idx * hop_sec, 2)
+                end_s = round(start_s + (arr.size / float(target_sr)), 2)
+                segments.append({"index": idx, "start_s": start_s, "end_s": end_s, "score": round(sc, 4)})
             mean_score = float(np.mean(scores))
+            latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
             threshold = float(card.score.get("threshold", 0.65))
             decision = (
                 "concerning_evidence" if mean_score >= threshold else "no_concerning_evidence"
             )
-            card.last_inference = f"mean_fake_score={mean_score:.4f} windows={len(windows)}"
+            card.last_inference = f"mean_fake_score={mean_score:.4f} windows={len(windows)} ({latency_ms:.0f}ms)"
             return DetectorResult(
                 model_id=model_id,
                 status="ok",
@@ -303,6 +321,8 @@ class InferenceRuntime:
                     f"Mean uncalibrated spoof-class score {mean_score:.4f} over {len(windows)} "
                     f"windows (threshold {threshold})."
                 ),
+                latency_ms=latency_ms,
+                segments=segments,
             )
         except Exception as exc:  # noqa: BLE001
             self.registry.mark_error(model_id, str(exc))
@@ -322,8 +342,11 @@ class InferenceRuntime:
             }
         try:
             model = self._models["whisper_tiny_en"]["model"]
+            arr = np.asarray(wave, dtype=np.float32).reshape(-1)
+            if sample_rate != 16000 and arr.size > 0:
+                arr = resample_linear(arr, sample_rate, 16000)
             segments, info = model.transcribe(
-                wave,
+                arr,
                 language=self.registry.settings.transcription.language,
                 vad_filter=True,
             )

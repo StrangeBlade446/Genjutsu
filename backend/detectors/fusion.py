@@ -22,6 +22,8 @@ class DetectorResult:
     frames_or_windows: int = 0
     detail: str = ""
     error: str | None = None
+    latency_ms: float | None = None
+    segments: list[dict[str, Any]] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -34,6 +36,8 @@ class DetectorResult:
             "frames_or_windows": self.frames_or_windows,
             "detail": self.detail,
             "error": self.error,
+            "latency_ms": self.latency_ms,
+            "segments": self.segments,
         }
 
 

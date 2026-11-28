@@ -1,26 +1,106 @@
 from __future__ import annotations
 
+import tempfile
+import wave
 from pathlib import Path
 
 import numpy as np
 
+from backend.uploads.validation import MediaValidationError
+
 TARGET_SR = 16000
 
 
+def _decode_with_pyav(path: Path, sample_rate: int) -> tuple[np.ndarray, int]:
+    import av
+
+    resampler = av.AudioResampler(format="flt", layout="mono", rate=sample_rate)
+    chunks: list[np.ndarray] = []
+    with av.open(str(path)) as container:
+        audio_streams = [s for s in container.streams if s.type == "audio"]
+        if not audio_streams:
+            raise MediaValidationError("No audio stream found in file.")
+        stream = audio_streams[0]
+        for frame in container.decode(stream):
+            resampled_frames = resampler.resample(frame)
+            if not isinstance(resampled_frames, list):
+                resampled_frames = [resampled_frames]
+            for rf in resampled_frames:
+                arr = rf.to_ndarray()
+                chunks.append(np.asarray(arr, dtype=np.float32).reshape(-1))
+        # Flush resampler
+        flushed = resampler.resample(None)
+        if flushed:
+            if not isinstance(flushed, list):
+                flushed = [flushed]
+            for rf in flushed:
+                arr = rf.to_ndarray()
+                chunks.append(np.asarray(arr, dtype=np.float32).reshape(-1))
+    if not chunks:
+        return np.zeros(0, dtype=np.float32), sample_rate
+    mono = np.concatenate(chunks).astype(np.float32)
+    return mono, sample_rate
+
+
+def _decode_with_ffmpeg_wav(path: Path, sample_rate: int) -> tuple[np.ndarray, int]:
+    with tempfile.TemporaryDirectory() as td:
+        wav_out = Path(td) / "decoded.wav"
+        extract_audio_with_ffmpeg(path, wav_out, sample_rate=sample_rate, timeout=45)
+        with wave.open(str(wav_out), "rb") as wf:
+            frames = wf.readframes(wf.getnframes())
+            sampwidth = wf.getsampwidth()
+            channels = wf.getnchannels()
+            if sampwidth == 2:
+                pcm = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+            elif sampwidth == 4:
+                pcm = np.frombuffer(frames, dtype=np.int32).astype(np.float32) / 2147483648.0
+            else:
+                pcm = np.frombuffer(frames, dtype=np.uint8).astype(np.float32) / 128.0 - 1.0
+            if channels > 1:
+                pcm = pcm.reshape(-1, channels).mean(axis=1).astype(np.float32)
+            return pcm, wf.getframerate()
+
+
 def load_mono_pcm(path: Path, sample_rate: int = TARGET_SR) -> tuple[np.ndarray, int]:
+    if not path.exists() or not path.is_file():
+        raise MediaValidationError("Audio file does not exist.")
+    mono: np.ndarray | None = None
+    sr = sample_rate
+    # 1. Try soundfile when installed (fast for WAV/FLAC)
     try:
         import soundfile as sf
-    except ImportError as exc:  # pragma: no cover
-        raise RuntimeError("soundfile is not installed.") from exc
-    audio, sr = sf.read(str(path), always_2d=True)
-    mono = audio.mean(axis=1).astype(np.float32)
-    if sr != sample_rate:
+
+        audio, src_sr = sf.read(str(path), always_2d=True)
+        mono = audio.mean(axis=1).astype(np.float32)
+        sr = int(src_sr)
+    except ImportError:
+        mono = None
+    except Exception:
+        mono = None
+
+    # 2. Fallback to PyAV (supports MP3, M4A, AAC, FLAC, WAV, OGG, MP4)
+    if mono is None:
+        try:
+            mono, sr = _decode_with_pyav(path, sample_rate)
+        except MediaValidationError:
+            raise
+        except Exception:
+            mono = None
+
+    # 3. Last-resort FFmpeg CLI + stdlib wave
+    if mono is None:
+        try:
+            mono, sr = _decode_with_ffmpeg_wav(path, sample_rate)
+        except Exception as exc:
+            raise MediaValidationError(f"Unable to decode audio file: {path.name}") from exc
+
+    if sr != sample_rate and mono.size > 0:
         mono = resample_linear(mono, sr, sample_rate)
         sr = sample_rate
     peak = float(np.max(np.abs(mono))) if mono.size else 0.0
     if peak > 1.0:
         mono = mono / peak
-    return mono, sr
+    return mono.astype(np.float32), sr
 
 
 def resample_linear(wave: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
@@ -36,7 +116,7 @@ def resample_linear(wave: np.ndarray, src_sr: int, dst_sr: int) -> np.ndarray:
 def extract_audio_with_ffmpeg(src: Path, dst: Path, sample_rate: int = TARGET_SR, timeout: int = 60) -> Path:
     import subprocess
 
-    from backend.media_probe import ffmpeg_bin, _no_window_flags
+    from backend.media_probe import _no_window_flags, ffmpeg_bin
 
     dst.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -60,7 +140,7 @@ def extract_audio_with_ffmpeg(src: Path, dst: Path, sample_rate: int = TARGET_SR
         creationflags=_no_window_flags(),
     )
     if completed.returncode != 0 or not dst.exists():
-        raise RuntimeError("Audio extraction failed.")
+        raise MediaValidationError("Audio extraction failed.")
     return dst
 
 
