@@ -139,7 +139,7 @@ export const ScopePage: React.FC<ScopePageProps> = ({ sources = [], onRefresh })
               await load();
               onRefresh?.();
             }}
-            className="gj-btn-primary"
+            className="gj-btn-destructive"
           >
             <OctagonAlert className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Revoke All & Emergency Stop</span>

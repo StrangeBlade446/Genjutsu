@@ -236,7 +236,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({ alerts = [], onRefresh }) 
                   <span>Confirm permanent wipe (keeps scope rules)?</span>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" onClick={handlePurge} className="gj-btn-primary flex-1">
+                  <button type="button" onClick={handlePurge} className="gj-btn-destructive flex-1">
                     Confirm Wipe
                   </button>
                   <button type="button" onClick={() => setPurgeConfirm(false)} className="gj-btn-secondary flex-1">

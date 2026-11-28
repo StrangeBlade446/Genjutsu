@@ -43,7 +43,7 @@ export const ModuleHeader: React.FC<ModuleHeaderProps> = ({
           <button
             type="button"
             onClick={onEmergencyStop}
-            className="gj-btn-primary"
+            className="gj-btn-destructive"
           >
             <OctagonAlert className="w-4 h-4" aria-hidden="true" />
             <span>Emergency Stop All Capture</span>
