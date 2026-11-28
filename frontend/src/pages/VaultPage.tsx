@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { motion } from "motion/react";
 import {
   Lock,
   Download,
@@ -460,10 +461,13 @@ export const VaultPage: React.FC<VaultPageProps> = ({
             setConfirmPhrase("");
           }}
         >
-          <div
+          <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="vault-purge-title"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="gj-hud-panel max-w-lg w-full p-6 space-y-4 text-xs"
           >
@@ -536,7 +540,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({
                 {purging ? "Purging..." : "Confirm Permanent Purge"}
               </button>
             </div>
-          </div>
+          </motion.div>
         </div>
       )}
     </div>

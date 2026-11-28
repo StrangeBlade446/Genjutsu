@@ -1,4 +1,5 @@
 import React from "react";
+import { motion } from "motion/react";
 import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import { classifyOperationalError } from "../utils/errorClassification";
 
@@ -17,8 +18,11 @@ export const ErrorNotice: React.FC<ErrorNoticeProps> = ({
   const info = classifyOperationalError(error);
 
   return (
-    <div
+    <motion.div
       role="alert"
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.14 }}
       className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs flex flex-wrap items-start justify-between gap-3"
     >
       <div className="flex items-start gap-2.5 min-w-0">
@@ -48,6 +52,6 @@ export const ErrorNotice: React.FC<ErrorNoticeProps> = ({
           </button>
         )}
       </div>
-    </div>
+    </motion.div>
   );
 };

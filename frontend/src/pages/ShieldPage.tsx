@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { motion } from "motion/react";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -322,7 +323,13 @@ export const ShieldPage: React.FC<ShieldPageProps> = ({
               </p>
             </div>
           ) : (
-            <div className="space-y-4 text-xs">
+            <motion.div
+              key={selectedIncident.id}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4 text-xs"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--gj-border-subtle)]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 font-bold text-sm text-[var(--gj-text)]">
@@ -470,7 +477,7 @@ export const ShieldPage: React.FC<ShieldPageProps> = ({
                   </button>
                 )}
               </div>
-            </div>
+            </motion.div>
           )}
         </section>
       </div>

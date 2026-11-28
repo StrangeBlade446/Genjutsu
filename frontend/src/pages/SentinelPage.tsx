@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
+import { motion } from "motion/react";
 import {
   Laptop,
   ShieldAlert,
@@ -450,7 +451,12 @@ export const SentinelPage: React.FC<SentinelPageProps> = ({
             )}
           </div>
         ) : (
-          <>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.12 }}
+          >
             <div className="overflow-x-auto max-h-[460px] overflow-y-auto gj-scroll-thin">
               {tab === "logons" && (
                 <table className="gj-table">
@@ -661,7 +667,7 @@ export const SentinelPage: React.FC<SentinelPageProps> = ({
                 </div>
               )}
             </div>
-          </>
+          </motion.div>
         )}
       </section>
     </div>

@@ -270,12 +270,16 @@
   color: var(--gj-text);
   border: 1px solid var(--gj-border);
   cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
 }
 
 .gj-btn-secondary:hover:not(:disabled) {
   background-color: var(--gj-surface-hover);
   border-color: var(--gj-border-strong);
+}
+
+.gj-btn-secondary:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .gj-btn-secondary:disabled {
@@ -367,6 +371,10 @@
   vertical-align: middle;
 }
 
+.gj-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
 .gj-table tbody tr:hover {
   background-color: var(--gj-surface-hover);
 }
@@ -400,8 +408,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .gj-btn-primary:active:not(:disabled),
+  .gj-btn-secondary:active:not(:disabled),
   .gj-btn-destructive:active:not(:disabled) {
     transform: none;
+  }
+  .gj-workspace .gj-btn-primary,
+  .gj-workspace .gj-btn-secondary,
+  .gj-workspace .gj-btn-destructive,
+  .gj-workspace .gj-table tbody tr {
+    transition-duration: 0.01ms !important;
   }
 }
 
