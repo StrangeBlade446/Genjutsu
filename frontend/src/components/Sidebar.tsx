@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import {
-  Sparkles,
   LayoutDashboard,
   Eye,
   AudioWaveform,
@@ -37,7 +36,6 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "Cybernetic Portal", sub: "Augmented Self Hero", icon: Sparkles },
   { to: "/dashboard", label: "Observatory", sub: "7-Module Trust Overview", icon: LayoutDashboard },
   { to: "/vision", label: "Genjutsu Vision", sub: "Screen & Video Integrity", icon: Eye },
   { to: "/echo", label: "Genjutsu Echo", sub: "On-Screen & Call Audio", icon: AudioWaveform },
