@@ -1,81 +1,221 @@
-/* Isolated Genjutsu V2 Internal Workspace Styling
-   Note: Intentionally separate from globals.css so the protected LandingPage
-   and 3D canvases remain 100% unchanged from baseline. */
+/* GENJUTSU Design System — Internal Workstation Tokens & Primitives
+   Derived directly from LandingPage.tsx & globals.css (Cybernetic Obsidian & Crimson)
+   while keeping LandingPage.tsx and globals.css 100% untouched. */
 
 :root {
-  --gj-bg: #f8f9fa;
-  --gj-bg-alt: #f1f3f6;
-  --gj-surface: #ffffff;
-  --gj-surface-muted: #f4f6f9;
-  --gj-border: #e4e7ec;
-  --gj-border-strong: #d0d5dd;
-  --gj-text: #17191d;
-  --gj-text-secondary: #475467;
-  --gj-text-muted: #667085;
-  --gj-crimson: #c52b3a;
-  --gj-crimson-soft: rgba(197, 43, 58, 0.08);
-  --gj-emerald: #0f9d6e;
-  --gj-emerald-soft: rgba(15, 157, 110, 0.1);
-  --gj-amber: #c97a06;
-  --gj-amber-soft: rgba(201, 122, 6, 0.1);
-  --gj-indigo: #4f46e5;
-  --gj-indigo-soft: rgba(79, 70, 229, 0.09);
-  --gj-shadow: 0 10px 30px -12px rgba(23, 25, 29, 0.08), 0 2px 6px -1px rgba(23, 25, 29, 0.04);
-}
+  /* Layer 1: Primitive Palette Tokens (from LandingPage.tsx & globals.css) */
+  --gj-p-obsidian-950: #0d0204;
+  --gj-p-obsidian-900: #120204;
+  --gj-p-obsidian-800: #180306;
+  --gj-p-obsidian-700: #1c0407;
+  --gj-p-obsidian-600: #2e070c;
+  --gj-p-burgundy-700: #2d050a;
+  --gj-p-burgundy-600: #3a060c;
+  --gj-p-burgundy-500: #4a070d;
+  --gj-p-crimson: #c52b3a;
+  --gj-p-crimson-deep: #7f131e;
+  --gj-p-coral: #ff4d5e;
+  --gj-p-white: #ffffff;
+  --gj-p-silver: #aeb8c3;
+  --gj-p-slate: #94a3b8;
+  --gj-p-emerald: #10b981;
+  --gj-p-amber: #f59e0b;
 
-[data-gj-theme="dark"] .gj-workspace {
-  --gj-bg: #0c0204;
-  --gj-bg-alt: #140306;
-  --gj-surface: #180407;
-  --gj-surface-muted: #22060b;
-  --gj-border: rgba(197, 43, 58, 0.28);
-  --gj-border-strong: rgba(255, 77, 94, 0.42);
-  --gj-text: #f8fafc;
-  --gj-text-secondary: #cbd5e1;
-  --gj-text-muted: #94a3b8;
-  --gj-crimson: #ff4d5e;
-  --gj-crimson-soft: rgba(197, 43, 58, 0.22);
+  /* Layer 2: Default Semantic Tokens (Obsidian Cybernetic Workstation) */
+  color-scheme: dark;
+  --gj-bg: var(--gj-p-obsidian-950);
+  --gj-bg-alt: var(--gj-p-obsidian-900);
+  --gj-surface: var(--gj-p-obsidian-800);
+  --gj-surface-elevated: var(--gj-p-obsidian-700);
+  --gj-surface-muted: #140305;
+  --gj-surface-hover: var(--gj-p-obsidian-600);
+  --gj-border: var(--gj-p-burgundy-600);
+  --gj-border-subtle: var(--gj-p-burgundy-700);
+  --gj-border-strong: rgba(255, 77, 94, 0.45);
+  --gj-text: var(--gj-p-white);
+  --gj-text-secondary: var(--gj-p-silver);
+  --gj-text-muted: var(--gj-p-slate);
+  --gj-crimson: var(--gj-p-coral);
+  --gj-crimson-solid: var(--gj-p-crimson);
+  --gj-crimson-soft: rgba(197, 43, 58, 0.20);
   --gj-emerald: #34d399;
   --gj-emerald-soft: rgba(16, 185, 129, 0.16);
   --gj-amber: #fbbf24;
   --gj-amber-soft: rgba(245, 158, 11, 0.16);
-  --gj-indigo: #818cf8;
-  --gj-indigo-soft: rgba(99, 102, 241, 0.18);
-  --gj-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
+  --gj-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.72), 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+  --gj-shadow-crimson: 0 10px 28px -10px rgba(197, 43, 58, 0.35);
+}
+
+/* Optional Light Contrast Override */
+[data-gj-theme="light"] .gj-workspace {
+  color-scheme: light;
+  --gj-bg: #f8f9fa;
+  --gj-bg-alt: #f1f3f6;
+  --gj-surface: #ffffff;
+  --gj-surface-elevated: #ffffff;
+  --gj-surface-muted: #f4f6f9;
+  --gj-surface-hover: #eef1f5;
+  --gj-border: #d0d5dd;
+  --gj-border-subtle: #e4e7ec;
+  --gj-border-strong: #98a2b3;
+  --gj-text: #17191d;
+  --gj-text-secondary: #344054;
+  --gj-text-muted: #475467;
+  --gj-crimson: #b42331;
+  --gj-crimson-solid: #c52b3a;
+  --gj-crimson-soft: rgba(197, 43, 58, 0.10);
+  --gj-emerald: #047857;
+  --gj-emerald-soft: rgba(4, 120, 87, 0.10);
+  --gj-amber: #b45309;
+  --gj-amber-soft: rgba(180, 83, 9, 0.10);
+  --gj-shadow: 0 10px 26px -12px rgba(23, 25, 29, 0.08), 0 2px 6px -1px rgba(23, 25, 29, 0.04);
 }
 
 .gj-workspace {
   background-color: var(--gj-bg);
   color: var(--gj-text);
+  position: relative;
   transition: background-color 180ms ease, color 180ms ease;
 }
 
+/* Subtle 48px coordinate grid echoing LandingPage.tsx */
+.gj-workspace::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.16;
+  background-image:
+    linear-gradient(to right, rgba(255, 77, 94, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 77, 94, 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+[data-gj-theme="light"] .gj-workspace::before {
+  opacity: 0.08;
+}
+
+/* Layer 3: Component Surfaces & Controls */
 .gj-card {
   background-color: var(--gj-surface);
   border: 1px solid var(--gj-border);
-  border-radius: 1.25rem;
+  border-radius: 1rem;
   box-shadow: var(--gj-shadow);
   color: var(--gj-text);
 }
 
 .gj-card-muted {
   background-color: var(--gj-surface-muted);
-  border: 1px solid var(--gj-border);
-  border-radius: 1rem;
+  border: 1px solid var(--gj-border-subtle);
+  border-radius: 0.75rem;
   color: var(--gj-text);
 }
 
-.gj-input {
+.gj-hud-panel {
   background-color: var(--gj-surface);
-  border: 1px solid var(--gj-border-strong);
+  border: 1px solid var(--gj-border);
+  border-radius: 1rem;
+  box-shadow: var(--gj-shadow);
+  position: relative;
+}
+
+.gj-hud-panel::before,
+.gj-hud-panel::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+}
+
+.gj-hud-panel::before {
+  top: 0;
+  left: 0;
+  border-top: 2px solid var(--gj-crimson-solid);
+  border-left: 2px solid var(--gj-crimson-solid);
+  border-top-left-radius: 0.5rem;
+}
+
+.gj-hud-panel::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid var(--gj-crimson-solid);
+  border-right: 2px solid var(--gj-crimson-solid);
+  border-bottom-right-radius: 0.5rem;
+}
+
+.gj-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  padding: 0.5rem 1.15rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, #c52b3a, #7f131e);
+  color: #ffffff;
+  border: 1px solid rgba(255, 77, 94, 0.55);
+  box-shadow: var(--gj-shadow-crimson);
+  cursor: pointer;
+  transition: transform 150ms ease, filter 150ms ease;
+}
+
+.gj-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.gj-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.gj-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gj-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background-color: var(--gj-surface-elevated);
+  color: var(--gj-text);
+  border: 1px solid var(--gj-border);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.gj-btn-secondary:hover:not(:disabled) {
+  background-color: var(--gj-surface-hover);
+  border-color: var(--gj-border-strong);
+}
+
+.gj-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.gj-input {
+  background-color: var(--gj-surface-muted);
+  border: 1px solid var(--gj-border);
   color: var(--gj-text);
   border-radius: 0.75rem;
 }
 
-.gj-input:focus {
-  outline: none;
+.gj-input:focus-visible {
+  outline: 2px solid var(--gj-crimson);
+  outline-offset: 2px;
   border-color: var(--gj-crimson);
-  box-shadow: 0 0 0 3px var(--gj-crimson-soft);
 }
 
 .gj-pill {
@@ -86,15 +226,84 @@
   padding: 0.25rem 0.65rem;
   font-size: 0.7rem;
   font-weight: 600;
+  font-family: "JetBrains Mono", "IBM Plex Mono", Consolas, monospace;
+}
+
+/* Semantic Table Styles */
+.gj-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.gj-table th {
+  text-align: left;
   font-family: "JetBrains Mono", "IBM Plex Mono", monospace;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gj-text-muted);
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--gj-border);
+}
+
+.gj-table td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--gj-border-subtle);
+  color: var(--gj-text-secondary);
+  vertical-align: middle;
+}
+
+.gj-table tbody tr:hover {
+  background-color: var(--gj-surface-hover);
+}
+
+/* Accessible Focus & Skip Link */
+.gj-workspace :where(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--gj-crimson);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
 }
 
 .gj-scroll-thin::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 .gj-scroll-thin::-webkit-scrollbar-thumb {
-  background: rgba(197, 43, 58, 0.35);
+  background: rgba(197, 43, 58, 0.4);
   border-radius: 9999px;
+}
+
+/* Reduced Motion Respect (no jarring animation hacks) */
+@media (prefers-reduced-motion: reduce) {
+  .gj-btn-primary:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* Windows Forced Colors (High Contrast Mode) Fallbacks */
+@media (forced-colors: active) {
+  .gj-card,
+  .gj-card-muted,
+  .gj-hud-panel,
+  .gj-btn-primary,
+  .gj-btn-secondary {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .gj-workspace :where(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid Highlight;
+  }
 }

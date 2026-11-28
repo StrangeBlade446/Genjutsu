@@ -46,7 +46,7 @@ const AppContent: React.FC = () => {
 
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem("genjutsu_theme");
-    return saved === "dark" ? "dark" : "light";
+    return saved === "light" ? "light" : "dark";
   });
 
   const toggleTheme = () => {
@@ -115,6 +115,14 @@ const AppContent: React.FC = () => {
         isLanding ? "bg-[#0d0204] text-white" : "gj-workspace"
       }`}
     >
+      {!isLanding && (
+        <a
+          href="#main-content"
+          className="visually-hidden fixed top-3 left-24 z-50 px-4 py-2 rounded-full bg-[#C52B3A] text-white text-xs font-bold"
+        >
+          Skip to main content
+        </a>
+      )}
       {/* 1. CINEMATIC EYE CALIBRATION LOADER (1.5s DURATION) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
@@ -158,10 +166,12 @@ const AppContent: React.FC = () => {
       />
 
       {/* MAIN ROUTED APPLICATION CONTENT */}
-      <div className="flex-1 md:pl-20 flex flex-col min-h-screen w-full">
+      <div className="flex-1 md:pl-20 flex flex-col min-h-screen w-full relative z-10">
         <main
+          id="main-content"
+          tabIndex={-1}
           role="main"
-          className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10"
+          className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10 focus:outline-none"
         >
           <Suspense
             fallback={
@@ -322,8 +332,8 @@ const AppContent: React.FC = () => {
         <footer
           className={`w-full py-3.5 px-6 text-xs font-mono flex flex-col sm:flex-row items-center justify-between gap-2 relative z-10 border-t ${
             isLanding
-              ? "border-[#E4E7EC] text-[#667085] bg-white/60"
-              : "border-[var(--gj-border)] text-[var(--gj-text-muted)] bg-[var(--gj-surface)]"
+              ? "border-[#3a060c] text-[#94A3B8] bg-[#120204]/90"
+              : "border-[var(--gj-border)] text-[var(--gj-text-muted)] bg-[var(--gj-bg-alt)]/90"
           }`}
         >
           <div className="flex items-center gap-3">
