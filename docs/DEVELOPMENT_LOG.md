@@ -53,8 +53,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 7: Vision, Echo & Source-Aware Capture Integrated in API
-- **Commit Hash:** *(committed on Milestone 7 commit; parent `8dd111b`)*
+- **Commit Hash:** `b9337f6`
 - **Modules Changed:** `backend/app.py`, `backend/pipeline.py`, `backend/capture/monitor.py`, `backend/api/__init__.py`, `backend/api/core_vault_routes.py`, `backend/tests/test_vision_echo_scope.py`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Integrated `VaultStore`, `EventBus`, `ScopeManager`, and `CoreOrchestrator` into `backend/app.py` (`Hub` + `/api/core/*`, `/api/scope/*`, `/api/vault/*`); enforced default-OFF monitoring and per-source scopes on `/api/monitor/start`, `Hub.on_frame`, and `Hub.on_audio`; added `analysis_only` financial alert suppression, explicit opt-in mic capture & waveform bins, window `process_name` discovery, upload `media_sha256` & `audio_summary`, and Vault record persistence.
-- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_vision_echo_scope.py` + full backend suite
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest` (11/11 new integration/vault/core/capture tests)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 8: Genjutsu Cadence (Module C) Implemented & Integrated
+- **Commit Hash:** *(committed on Milestone 8 commit; parent `b9337f6`)*
+- **Modules Changed:** `backend/cadence/__init__.py`, `backend/cadence/features.py`, `backend/cadence/model.py`, `backend/api/cadence_routes.py`, `backend/app.py`, `backend/tests/test_cadence.py`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Implemented non-content keystroke/mouse kinematics extraction (dwell/flight/rollover, L-vs-R Shift/Ctrl/Alt, top-row-vs-numpad, Backspace/Delete, pointer velocity/accel/curvature/drag) with strict plaintext rejection, consented Vault-encrypted behavioral baseline enrollment, statistical robust-z anomaly scoring with sufficiency gating and zero auto-lockout, and `/api/cadence/{profile,enroll,verify,DELETE profile}` API routes.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_cadence.py` (3 passed)
 - **Push Status:** Not pushed (no remote configured)

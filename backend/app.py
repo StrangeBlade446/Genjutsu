@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.alerts.cooldowns import AlertGate, AlertRecord
+from backend.api.cadence_routes import build_cadence_router
 from backend.api.core_vault_routes import build_core_vault_router
 from backend.capture.monitor import MonitorController
 from backend.config import ROOT, Settings, load_settings
@@ -96,6 +97,8 @@ class Hub:
         self.alerts = AlertGate(settings.alerts.cooldown_seconds)
         self.clients: set[WebSocket] = set()
         self.monitor: MonitorController | None = None
+        self.cadence = None
+        self.last_cadence_result: dict[str, Any] | None = None
         self.active_source_id: str | None = None
         self.active_process_name: str | None = None
         self.active_source_scope: str | None = None
@@ -637,6 +640,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             hub.clients.discard(ws)
 
     app.include_router(build_core_vault_router(hub))
+    app.include_router(build_cadence_router(hub))
 
     frontend_dist = ROOT / "frontend" / "dist"
     if frontend_dist.exists():
