@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import shutil
 import time
 import uuid
@@ -63,8 +64,10 @@ def run_analysis(state: AppState, src: Path, original_name: str) -> dict:
             audio_path = dest
 
         wave = None
+        audio_summary = None
         if audio_path and audio_path.exists():
             wave, sr = load_mono_pcm(audio_path, state.settings.media.audio_sample_rate)
+            audio_summary = _summarize_audio_wave(wave, sr)
             windows = [] if is_silence(wave) else window_audio(
                 wave, sr, state.settings.media.audio_window_seconds
             )
@@ -86,14 +89,18 @@ def run_analysis(state: AppState, src: Path, original_name: str) -> dict:
 
         overall = _overall(video_fusion, audio_fusion, financial)
         elapsed = time.perf_counter() - started
+        media_sha256 = _file_sha256(dest)
         return {
             "job_id": job_id,
             "filename": info["filename"],
             "kind": info["kind"],
             "size_bytes": info["size_bytes"],
+            "media_sha256": media_sha256,
             "duration_seconds": probe["duration_seconds"],
             "analysis_seconds": round(elapsed, 3),
             "frames_analysed": int(frame_meta.get("sampled") or 0),
+            "frame_meta": frame_meta,
+            "audio_summary": audio_summary,
             "overall": overall,
             "video": video_fusion.as_dict() if video_fusion else None,
             "audio": audio_fusion.as_dict() if audio_fusion else None,
@@ -112,6 +119,38 @@ def run_analysis(state: AppState, src: Path, original_name: str) -> dict:
         }
     finally:
         shutil.rmtree(job_dir, ignore_errors=True)
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _summarize_audio_wave(wave: np.ndarray, sample_rate: int, bin_count: int = 64) -> dict:
+    if wave.size == 0 or sample_rate <= 0:
+        return {"duration_sec": 0.0, "sample_rate": sample_rate, "rms": 0.0, "peak_db": -96.0, "bins": []}
+    arr = np.asarray(wave, dtype=np.float32).reshape(-1)
+    rms = float(np.sqrt(np.mean(np.square(arr))))
+    peak = float(np.max(np.abs(arr)))
+    peak_db = float(20.0 * np.log10(max(peak, 1e-5)))
+    step = max(1, len(arr) // bin_count)
+    bins: list[float] = []
+    for idx in range(0, len(arr), step):
+        seg = arr[idx : idx + step]
+        if seg.size:
+            bins.append(round(float(np.max(np.abs(seg))), 4))
+        if len(bins) >= bin_count:
+            break
+    return {
+        "duration_sec": round(float(len(arr) / sample_rate), 3),
+        "sample_rate": int(sample_rate),
+        "rms": round(rms, 4),
+        "peak_db": round(peak_db, 2),
+        "bins": bins,
+    }
 
 
 def _overall(video_fusion, audio_fusion, financial) -> dict:

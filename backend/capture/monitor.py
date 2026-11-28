@@ -23,12 +23,16 @@ class MonitorController:
         *,
         on_frame: Callable[[np.ndarray, float], None] | None = None,
         on_audio: Callable[[np.ndarray, int, float], None] | None = None,
+        on_mic_audio: Callable[[np.ndarray, int, float], None] | None = None,
+        capture_mic: bool = False,
         frame_interval_ms: int = 750,
         audio_chunk_seconds: float = 4.0,
         sample_rate: int = 16000,
     ) -> None:
         self.on_frame = on_frame
         self.on_audio = on_audio
+        self.on_mic_audio = on_mic_audio
+        self.capture_mic = capture_mic
         self.frame_interval_ms = frame_interval_ms
         self.audio_chunk_seconds = audio_chunk_seconds
         self.sample_rate = sample_rate
@@ -38,6 +42,7 @@ class MonitorController:
         self.last_error: str | None = None
         self.frames_captured = 0
         self.audio_chunks = 0
+        self.mic_chunks = 0
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []
         self._frame_buf: deque[tuple[float, np.ndarray]] = deque(maxlen=8)
@@ -95,6 +100,7 @@ class MonitorController:
                         "id": f"window:{int(hwnd)}",
                         "kind": "window",
                         "title": title[:120],
+                        "process_name": _window_process_name(hwnd),
                         "width": w,
                         "height": h,
                     }
@@ -106,6 +112,7 @@ class MonitorController:
             pass
         audio_ok = False
         audio_detail = "WASAPI loopback via the soundcard package."
+        microphones: list[dict[str, Any]] = []
         try:
             import soundcard as sc
 
@@ -116,11 +123,14 @@ class MonitorController:
                 audio_detail = f"WASAPI loopback ready ({sp.name})."
             else:
                 audio_detail = "No default audio playback device found."
+            for idx, mic in enumerate(sc.all_microphones(include_loopback=False)):
+                microphones.append({"id": f"mic:{idx}", "name": getattr(mic, "name", f"Microphone {idx}")})
         except Exception as exc:  # noqa: BLE001
             audio_detail = f"System audio loopback unavailable: {exc}"
         return {
             "monitors": monitors,
             "windows": windows[:40],
+            "microphones": microphones,
             "audio_loopback_available": audio_ok,
             "audio_detail": audio_detail,
             "limitations": [
@@ -152,6 +162,10 @@ class MonitorController:
             threading.Thread(target=self._video_loop, name="tw-video", daemon=True),
             threading.Thread(target=self._audio_loop, name="tw-audio", daemon=True),
         ]
+        if self.capture_mic:
+            self._threads.append(
+                threading.Thread(target=self._mic_loop, name="tw-mic", daemon=True)
+            )
         for t in self._threads:
             t.start()
         self.status = "running"
@@ -253,6 +267,48 @@ class MonitorController:
                         self.on_audio(wave, self.sample_rate, ts)
         except Exception as exc:  # noqa: BLE001
             self.last_error = f"WASAPI loopback failed: {exc}"
+
+    def _mic_loop(self) -> None:
+        try:
+            import soundcard as sc
+        except Exception:  # noqa: BLE001
+            return
+        try:
+            mic = sc.default_microphone()
+            if mic is None:
+                return
+        except Exception:  # noqa: BLE001
+            return
+        frames = int(self.audio_chunk_seconds * self.sample_rate)
+        try:
+            with mic.recorder(samplerate=self.sample_rate, channels=1) as rec:
+                while not self._stop.is_set():
+                    data = rec.record(numframes=frames)
+                    ts = time.time()
+                    wave = np.asarray(data, dtype=np.float32).reshape(-1)
+                    self.mic_chunks += 1
+                    if self.on_mic_audio:
+                        self.on_mic_audio(wave, self.sample_rate, ts)
+                    elif self.on_audio:
+                        self.on_audio(wave, self.sample_rate, ts)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"Microphone capture failed: {exc}"
+
+
+def _window_process_name(hwnd: int) -> str | None:
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        import psutil
+
+        pid = wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value:
+            return psutil.Process(int(pid.value)).name()
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 def _grab_window(hwnd: int) -> np.ndarray | None:

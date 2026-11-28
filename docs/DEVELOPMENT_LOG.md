@@ -46,8 +46,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 6: Genjutsu Core (Module H) & Source-Aware Permissions Implemented
-- **Commit Hash:** *(committed on Milestone 6 commit; parent `43cd148`)*
+- **Commit Hash:** `8dd111b`
 - **Modules Changed:** `backend/core/__init__.py`, `backend/core/identity.py`, `backend/core/event_bus.py`, `backend/core/permissions.py`, `backend/core/supervisor.py`, `backend/tests/test_core_permissions.py`, `docs/LANDING_BASELINE.json`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Implemented read-only Windows user/SID lookup (`get_active_windows_identity`), thread-safe `EventBus` with isolated subscriber error accounting, `ScopeManager` enforcing default-OFF monitoring + `protected_communication`/`analysis_only`/`ignored` source scopes + emergency stop + permission revocation + browser tab-isolation honesty notices, and `CoreOrchestrator` fault-isolated supervision across all 8 Genjutsu modules.
 - **Tests Executed:** `python -m ruff check backend/core backend/tests/test_core_permissions.py` (0 errors) + `python -m pytest backend/tests/test_core_permissions.py` (3 passed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 7: Vision, Echo & Source-Aware Capture Integrated in API
+- **Commit Hash:** *(committed on Milestone 7 commit; parent `8dd111b`)*
+- **Modules Changed:** `backend/app.py`, `backend/pipeline.py`, `backend/capture/monitor.py`, `backend/api/__init__.py`, `backend/api/core_vault_routes.py`, `backend/tests/test_vision_echo_scope.py`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Integrated `VaultStore`, `EventBus`, `ScopeManager`, and `CoreOrchestrator` into `backend/app.py` (`Hub` + `/api/core/*`, `/api/scope/*`, `/api/vault/*`); enforced default-OFF monitoring and per-source scopes on `/api/monitor/start`, `Hub.on_frame`, and `Hub.on_audio`; added `analysis_only` financial alert suppression, explicit opt-in mic capture & waveform bins, window `process_name` discovery, upload `media_sha256` & `audio_summary`, and Vault record persistence.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_vision_echo_scope.py` + full backend suite
 - **Push Status:** Not pushed (no remote configured)
