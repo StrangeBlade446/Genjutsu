@@ -302,12 +302,13 @@ export async function stopMonitor(): Promise<any> {
   return res.json();
 }
 
-export async function analyzeMedia(file: File): Promise<MediaAnalysisResult> {
+export async function analyzeMedia(file: File, signal?: AbortSignal): Promise<MediaAnalysisResult> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch(`${API_BASE}/api/analyze`, {
     method: "POST",
     body: form,
+    signal,
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
