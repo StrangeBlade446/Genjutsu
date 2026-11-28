@@ -23,7 +23,7 @@ interface SettingsPageProps {
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   status,
   onRefresh,
-  theme = "light",
+  theme = "dark",
   onToggleTheme,
 }) => {
   const [settings, setSettings] = useState<SettingsData | null>(null);
@@ -55,40 +55,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Governance & Models"
-        title="Device Settings, Models & Workspace Theme"
-        subtitle="Manage local neural detectors, alert behavior, transient retention guarantees, and Genjutsu Porcelain Light / Obsidian Dark workspace theme."
+        title="Privacy, Neural Detectors & Workspace Theme"
+        subtitle="Manage local AI weights, retention boundaries, alert behavior, and Obsidian Cybernetic / Porcelain Light workspace contrast."
         actions={
           onToggleTheme && (
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold gj-card cursor-pointer"
-            >
-              {theme === "light" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              {theme === "light" ? "Switch to Obsidian Dark" : "Switch to Porcelain Light"}
+            <button type="button" onClick={onToggleTheme} className="gj-btn-secondary">
+              {theme === "dark" ? (
+                <Sun className="w-3.5 h-3.5" aria-hidden="true" />
+              ) : (
+                <Moon className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{theme === "dark" ? "Switch to Light Mode" : "Switch to Obsidian Dark"}</span>
             </button>
           )
         }
       />
 
       {message && (
-        <div className="gj-card p-3.5 border-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)] text-xs font-semibold">
-          {message}
+        <div role="status" className="gj-card p-3.5 border-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)] text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[var(--gj-emerald)]" aria-hidden="true" />
+          <span>{message}</span>
         </div>
       )}
 
-      {/* Privacy & Alert Controls */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="gj-card p-5 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[var(--gj-crimson)]" />
-            Privacy & Retention Controls
+            <Shield className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            Privacy & Alert Controls
           </h2>
 
           <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
             <div>
-              <div className="font-bold">Transcript Preview</div>
-              <div className="text-[var(--gj-text-muted)]">Include live speech excerpt preview on Sense & Echo</div>
+              <div className="font-bold text-[var(--gj-text)]">Transcript Preview</div>
+              <div className="text-[var(--gj-text-muted)]">Include live speech excerpt preview on Echo</div>
             </div>
             <input
               type="checkbox"
@@ -100,8 +100,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
             <div>
-              <div className="font-bold">Mute Alert Audio Chimes</div>
-              <div className="text-[var(--gj-text-muted)]">Silence alert sounds while keeping log entries</div>
+              <div className="font-bold text-[var(--gj-text)]">Mute Alert Audio Chimes</div>
+              <div className="text-[var(--gj-text-muted)]">Silence alert chimes while preserving Vault logs</div>
             </div>
             <input
               type="checkbox"
@@ -113,7 +113,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <label className="flex items-center justify-between gap-3 text-xs cursor-pointer">
             <div>
-              <div className="font-bold">Low-Resource Mode</div>
+              <div className="font-bold text-[var(--gj-text)]">Low-Resource Mode</div>
               <div className="text-[var(--gj-text-muted)]">Throttle sampling cadence on CPU-only laptops</div>
             </div>
             <input
@@ -124,17 +124,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             />
           </label>
 
-          <div className="pt-2 border-t border-[var(--gj-border)] flex flex-wrap gap-2">
+          <div className="pt-2 border-t border-[var(--gj-border-subtle)] flex flex-wrap gap-2">
             <button
               type="button"
               onClick={async () => {
                 await clearTemp();
                 setMessage("Cleared transient temp working directory.");
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold gj-card-muted cursor-pointer"
+              className="gj-btn-secondary"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              Clear Temp Media ({settings?.max_retention_seconds ?? 900}s max TTL)
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Clear Temp Media ({settings?.max_retention_seconds ?? 900}s TTL)</span>
             </button>
             <button
               type="button"
@@ -143,27 +143,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 setMessage("Cleared alert feed history.");
                 onRefresh();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold gj-card-muted cursor-pointer"
+              className="gj-btn-secondary"
             >
               Clear Alert History
             </button>
           </div>
         </section>
 
-        {/* System Footprint */}
-        <section className="gj-card p-5 space-y-3 text-xs">
+        <section className="gj-card p-5 space-y-3 text-xs tabular-nums">
           <h2 className="text-sm font-bold">Runtime & Hardware Footprint</h2>
           <div className="gj-card-muted p-3 flex justify-between">
             <span>Compute Device</span>
-            <span className="font-mono font-bold uppercase">{status?.resources?.device || "cpu"}</span>
+            <span className="font-mono font-bold uppercase text-[var(--gj-text)]">{status?.resources?.device || "cpu"}</span>
           </div>
           <div className="gj-card-muted p-3 flex justify-between">
             <span>Process Memory (RSS)</span>
-            <span className="font-mono font-bold">{status?.resources?.process_rss_mb ?? 0} MB</span>
+            <span className="font-mono font-bold text-[var(--gj-text)]">{status?.resources?.process_rss_mb ?? 0} MB</span>
           </div>
           <div className="gj-card-muted p-3 flex justify-between">
             <span>System RAM Usage</span>
-            <span className="font-mono font-bold">{status?.resources?.system_ram_percent ?? 0}%</span>
+            <span className="font-mono font-bold text-[var(--gj-text)]">{status?.resources?.system_ram_percent ?? 0}%</span>
           </div>
           <div className="gj-card-muted p-3 flex justify-between">
             <span>Local Processing Only</span>
@@ -172,13 +171,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </section>
       </div>
 
-      {/* Real Model Registry */}
-      <section className="gj-card p-5 space-y-4">
+      {/* Neural Detector Inventory */}
+      <section className="gj-hud-panel p-5 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-[var(--gj-crimson)]" />
-            Local Neural Detector Inventory ({models.filter((m) => m.loaded).length} loaded /{" "}
-            {models.length} defined)
+            <Cpu className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            Local Neural Detector Registry ({models.filter((m) => m.loaded).length} loaded /{" "}
+            {models.length} configured)
           </h2>
         </div>
 
@@ -187,14 +186,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             <div key={m.id} className="gj-card-muted p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="font-bold">{m.name}</div>
-                  <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">
+                  <div className="font-bold text-[var(--gj-text)]">{m.name}</div>
+                  <div className="text-[11px] font-mono tabular-nums text-[var(--gj-text-muted)]">
                     {m.id} • {m.modality} • {m.size_mb} MB
                   </div>
                 </div>
                 {m.loaded ? (
                   <span className="gj-pill bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]">
-                    <CheckCircle2 className="w-3 h-3" /> Loaded
+                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> Loaded
                   </span>
                 ) : m.installed ? (
                   <button
@@ -212,13 +211,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         setLoadingModelId(null);
                       }
                     }}
-                    className="px-3 py-1 rounded-xl font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] cursor-pointer"
+                    className="gj-btn-primary"
                   >
-                    {loadingModelId === m.id ? "Loading..." : "Load Into Memory"}
+                    {loadingModelId === m.id ? "Loading..." : "Load"}
                   </button>
                 ) : (
                   <span className="gj-pill bg-[var(--gj-amber-soft)] text-[var(--gj-amber)]">
-                    <AlertTriangle className="w-3 h-3" /> Not Cached
+                    <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Not Cached
                   </span>
                 )}
               </div>

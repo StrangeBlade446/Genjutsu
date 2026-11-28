@@ -27,9 +27,9 @@ function mapPhysicalKeyClass(code: string, ctrlKey: boolean, altKey: boolean): {
 }
 
 const CALIBRATION_PROMPTS = [
-  "Type naturally with your usual Shift & top/numpad keys (approx 12+ keys)...",
-  "Round 2: Type another natural phrase & sweep your cursor across the pad...",
-  "Round 3: Include digits, Shift capitalization, and press Enter when ready...",
+  "Round 1: Type naturally using your usual Shift and punctuation keys (8+ keystrokes)...",
+  "Round 2: Mix letters, numbers (top row or numpad), and sweep your cursor across the pad...",
+  "Round 3: Include a Shift-capitalized phrase and press Enter when finished...",
 ];
 
 export const CadencePage: React.FC = () => {
@@ -38,6 +38,7 @@ export const CadencePage: React.FC = () => {
   const [samples, setSamples] = useState<Array<{ key_events: any[]; mouse_events: any[] }>>([]);
   const [activeKeys, setActiveKeys] = useState<any[]>([]);
   const [activeMouse, setActiveMouse] = useState<any[]>([]);
+  const [lastKeyBadge, setLastKeyBadge] = useState<string | null>(null);
   const [verifyResult, setVerifyResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,6 +79,7 @@ export const CadencePage: React.FC = () => {
     const flightMs = lastUpTs.current !== null ? rec.downTs - lastUpTs.current : null;
     lastUpTs.current = now;
     setPadTextCount((c) => c + 1);
+    setLastKeyBadge(`${rec.key_class} • dwell ${Math.round(dwellMs)}ms`);
     setActiveKeys((prev) => [
       ...prev,
       {
@@ -136,9 +138,10 @@ export const CadencePage: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const payload = activeKeys.length >= 8
-        ? [...samples, { key_events: activeKeys, mouse_events: activeMouse }]
-        : samples;
+      const payload =
+        activeKeys.length >= 8
+          ? [...samples, { key_events: activeKeys, mouse_events: activeMouse }]
+          : samples;
       await enrollCadence(consented, payload);
       setSamples([]);
       setActiveKeys([]);
@@ -165,68 +168,77 @@ export const CadencePage: React.FC = () => {
     }
   };
 
+  const medians = profile?.baseline_medians || {};
+  const leftShiftPct = Math.round((medians.left_shift_ratio ?? 0.5) * 100);
+  const numpadPct = Math.round((medians.numpad_digit_ratio ?? 0.0) * 100);
+
   return (
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module C • Genjutsu Cadence"
-        title="Keystroke & Mouse Behavioral Dynamics"
-        subtitle="Consented, non-content timing & handedness biometrics stored encrypted in local Vault. Zero characters, passwords, or OTPs ever leave the input timing event."
+        title="Behavioral Biometrics & Physical Habit Lab"
+        subtitle="Consented keystroke timing and pointer kinematics stored DPAPI-encrypted in Vault. Zero typed letters, passwords, or OTPs are ever recorded."
         badge={
-          <span className="gj-pill bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)]">
-            <Lock className="w-3 h-3" />
-            Zero Plaintext Stored
+          <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+            <Lock className="w-3 h-3" aria-hidden="true" />
+            <span>Zero Plaintext Stored</span>
           </span>
         }
       />
 
       {error && (
-        <div className="gj-card p-3.5 border-[var(--gj-crimson)] bg-[var(--gj-crimson-soft)] text-xs font-medium text-[var(--gj-crimson)]">
-          {error}
+        <div role="alert" className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs font-medium text-[var(--gj-crimson)] flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {/* Explicit Consent Notice */}
       <section className="gj-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="text-xs font-bold">Behavioral Consent & Non-Punitive Policy</div>
+          <div className="text-xs font-bold text-[var(--gj-text)]">Behavioral Consent & Non-Punitive Guarantee</div>
           <p className="text-xs text-[var(--gj-text-secondary)] max-w-2xl">
-            Cadence measures only dwell/flight milliseconds, physical Shift/Ctrl/Alt left-vs-right side, top-row vs numpad digits, and pointer velocity. It never captures typed letters and never triggers automatic OS lockout.
+            Measures only dwell/flight milliseconds, physical Left vs Right Shift/Ctrl/Alt, top-row vs numpad numerals, and pointer dynamics. Never locks your OS automatically.
           </p>
         </div>
-        <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer shrink-0">
+        <label className="inline-flex items-center gap-2.5 text-xs font-bold cursor-pointer shrink-0">
           <input
             type="checkbox"
             checked={consented || Boolean(profile?.consented)}
             onChange={(e) => setConsented(e.target.checked)}
             className="w-4 h-4 accent-[#C52B3A]"
           />
-          Enable Behavioral Timing Capture
+          <span>Enable Behavioral Timing Capture</span>
         </label>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Interactive Masked Calibration / Probe Arena */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Interactive Masked Timing Arena */}
         <section
-          className="gj-card p-5 space-y-4"
+          className="lg:col-span-6 gj-hud-panel p-5 space-y-4"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <Keyboard className="w-4 h-4 text-[var(--gj-crimson)]" />
-              Calibration & Live Verification Arena
+              <Keyboard className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+              Calibration & Live Timing Pad
             </h2>
-            <span className="text-[11px] font-mono text-[var(--gj-text-muted)]">
-              Rounds staged: {samples.length}/3 • Current keys: {activeKeys.length}
+            <span className="text-[11px] font-mono tabular-nums text-[var(--gj-text-muted)]">
+              Rounds {samples.length}/3 • Buffer: {activeKeys.length} keys
             </span>
           </div>
 
-          <div className="text-xs text-[var(--gj-text-secondary)]">
+          <p className="text-xs text-[var(--gj-text-secondary)]">
             {CALIBRATION_PROMPTS[Math.min(samples.length, CALIBRATION_PROMPTS.length - 1)]}
-          </div>
+          </p>
 
+          <label htmlFor="cadence-arena" className="visually-hidden">
+            Behavioral Timing Arena
+          </label>
           <textarea
-            rows={3}
+            id="cadence-arena"
+            rows={4}
             disabled={!consented && !profile?.enrolled}
             value={"•".repeat(padTextCount)}
             onChange={() => {}}
@@ -234,28 +246,39 @@ export const CadencePage: React.FC = () => {
             onKeyUp={handleKeyUp}
             placeholder={
               consented || profile?.enrolled
-                ? "Click here and type normally — characters are masked immediately; only physical key_class & timing are recorded."
-                : "Check consent above to activate the timing calibration arena."
+                ? "Click here and type normally — characters are masked immediately while physical key class & timing are measured."
+                : "Enable behavioral timing consent above to activate this pad."
             }
-            className="gj-input w-full p-3 text-sm font-mono resize-none tracking-widest"
-            aria-label="Behavioral Timing Arena"
+            className="gj-input w-full p-3.5 text-sm font-mono resize-none tracking-widest"
           />
 
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--gj-text-muted)]">
+            <span className="inline-flex items-center gap-1.5">
+              <MousePointer className="w-3.5 h-3.5" aria-hidden="true" />
+              Mouse kinematics buffered: {activeMouse.length}
+            </span>
+            {lastKeyBadge && (
+              <span className="gj-pill bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)]">
+                {lastKeyBadge}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
               disabled={!consented || activeKeys.length < 8}
               onClick={commitRoundSample}
-              className="px-3.5 py-2 rounded-xl font-semibold border border-[var(--gj-border)] hover:border-[var(--gj-crimson)] disabled:opacity-45 cursor-pointer"
+              className="gj-btn-secondary"
             >
-              Stage Sample Round ({samples.length + 1})
+              Stage Round ({samples.length + 1})
             </button>
 
             <button
               type="button"
               disabled={busy || !consented}
               onClick={handleEnroll}
-              className="px-4 py-2 rounded-xl font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] disabled:opacity-45 cursor-pointer transition-colors"
+              className="gj-btn-primary"
             >
               {busy ? "Encrypting Profile..." : "Enroll Encrypted Baseline"}
             </button>
@@ -265,23 +288,18 @@ export const CadencePage: React.FC = () => {
                 type="button"
                 disabled={busy || (activeKeys.length < 12 && activeMouse.length < 12)}
                 onClick={handleVerifyLive}
-                className="px-3.5 py-2 rounded-xl font-bold bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)] disabled:opacity-45 cursor-pointer"
+                className="gj-btn-secondary border-[var(--gj-crimson)] text-[var(--gj-crimson)]"
               >
                 Verify Live Session ({activeKeys.length}k / {activeMouse.length}m)
               </button>
             )}
           </div>
-
-          <div className="flex items-center gap-3 text-[11px] font-mono text-[var(--gj-text-muted)]">
-            <MousePointer className="w-3.5 h-3.5" />
-            <span>Mouse vectors buffered: {activeMouse.length}</span>
-          </div>
         </section>
 
-        {/* Physical Habit Map & Live Verification Result */}
-        <section className="gj-card p-5 space-y-4">
+        {/* Physical Habit Fingerprint & Verification Drift */}
+        <section className="lg:col-span-6 gj-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold">Physical Habit Profile & Anomaly Score</h2>
+            <h2 className="text-sm font-bold">Physical Habit Fingerprint</h2>
             {profile?.enrolled && (
               <button
                 type="button"
@@ -292,29 +310,52 @@ export const CadencePage: React.FC = () => {
                 }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gj-crimson)] hover:underline cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Baseline
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Delete Baseline</span>
               </button>
             )}
           </div>
 
           {!profile?.enrolled ? (
             <div className="gj-card-muted p-6 text-center text-xs text-[var(--gj-text-muted)]">
-              Not enrolled yet. Stage 3 natural typing rounds (at least 30 key events total) to build an encrypted Vault baseline.
+              Not enrolled yet. Stage 3 natural typing rounds (at least 30 key timing events) to build an encrypted Vault baseline.
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="gj-card-muted p-3.5 space-y-2">
+            <div className="space-y-4">
+              <div className="gj-card-muted p-4 space-y-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold flex items-center gap-1.5 text-[var(--gj-emerald)]">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Encrypted Baseline Active
+                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    <span>Encrypted Baseline Active</span>
                   </span>
-                  <span className="font-mono text-[11px] text-[var(--gj-text-muted)]">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--gj-text-muted)]">
                     {profile.sample_count} samples • {profile.keyboard_events_count} keys
                   </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+
+                {/* Handedness & Digit Layout Split Bars */}
+                <div className="space-y-2 text-[11px] font-mono">
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[var(--gj-text-secondary)]">
+                      <span>Left Shift ({leftShiftPct}%)</span>
+                      <span>Right Shift ({100 - leftShiftPct}%)</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-black/40 overflow-hidden">
+                      <div style={{ width: `${leftShiftPct}%` }} className="h-full bg-[var(--gj-crimson-solid)]" />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[var(--gj-text-secondary)]">
+                      <span>Top-Row Digits ({100 - numpadPct}%)</span>
+                      <span>Numpad ({numpadPct}%)</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-black/40 overflow-hidden">
+                      <div style={{ width: `${100 - numpadPct}%` }} className="h-full bg-[var(--gj-text-secondary)]" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
                   {(profile.habits || []).map((h: string, i: number) => (
                     <span key={i} className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)]">
                       {h}
@@ -324,31 +365,43 @@ export const CadencePage: React.FC = () => {
               </div>
 
               {verifyResult && (
-                <div className="gj-card-muted p-4 space-y-2 text-xs">
+                <div className="gj-card-muted p-4 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-bold flex items-center gap-1.5">
                       {verifyResult.status === "anomalous_deviation" ? (
-                        <AlertTriangle className="w-4 h-4 text-[var(--gj-crimson)]" />
+                        <AlertTriangle className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
                       ) : (
-                        <ShieldCheck className="w-4 h-4 text-[var(--gj-emerald)]" />
+                        <ShieldCheck className="w-4 h-4 text-[var(--gj-emerald)]" aria-hidden="true" />
                       )}
-                      Status: {verifyResult.status}
+                      <span>Status: {verifyResult.status}</span>
                     </span>
                     {typeof verifyResult.consistency_score === "number" && (
-                      <span className="text-base font-extrabold">
-                        {Math.round(verifyResult.consistency_score * 100)}% consistency
+                      <span className="text-base font-black tabular-nums">
+                        {Math.round(verifyResult.consistency_score * 100)}% match
                       </span>
                     )}
                   </div>
                   <p className="text-[var(--gj-text-secondary)]">{verifyResult.explanation}</p>
-                  {(verifyResult.top_deviations || []).map((d: any) => (
-                    <div key={d.feature} className="gj-card p-2 flex items-center justify-between text-[11px]">
-                      <span>{d.label}</span>
-                      <span className="font-mono text-[var(--gj-crimson)]">
-                        {d.baseline} -&gt; {d.observed} (z={d.z_score})
-                      </span>
-                    </div>
-                  ))}
+                  {(verifyResult.top_deviations || []).length > 0 && (
+                    <table className="gj-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Feature</th>
+                          <th scope="col">Baseline -&gt; Observed</th>
+                          <th scope="col">z</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {verifyResult.top_deviations.map((d: any) => (
+                          <tr key={d.feature}>
+                            <td>{d.label}</td>
+                            <td className="font-mono tabular-nums">{d.baseline} -&gt; {d.observed}</td>
+                            <td className="font-mono font-bold text-[var(--gj-crimson)] tabular-nums">{d.z_score}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               )}
             </div>

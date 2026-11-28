@@ -9,6 +9,7 @@ import { ModuleHeader } from "../components/ModuleHeader";
 
 export const ShieldPage: React.FC = () => {
   const [incidents, setIncidents] = useState<any[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [domains, setDomains] = useState<Record<string, any>>({});
   const [mutedSources, setMutedSources] = useState<string[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -16,13 +17,17 @@ export const ShieldPage: React.FC = () => {
   const load = useCallback(async () => {
     try {
       const res = await fetchShieldIncidents(100);
-      setIncidents(res.incidents || []);
+      const list = res.incidents || [];
+      setIncidents(list);
       setDomains(res.domains || {});
       setMutedSources(res.muted_sources || []);
+      if (list.length && !selectedId) {
+        setSelectedId(list[0].id);
+      }
     } catch {
       // ignore
     }
-  }, []);
+  }, [selectedId]);
 
   useEffect(() => {
     load();
@@ -38,47 +43,46 @@ export const ShieldPage: React.FC = () => {
     }
   };
 
+  const selectedIncident = incidents.find((i) => i.id === selectedId) || incidents[0] || null;
+
   return (
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module F • Genjutsu Shield"
-        title="Independent Multi-Domain Risk & Correlated Incidents"
-        subtitle="Genjutsu maintains separate risk tracks for media integrity, communication scams, behavioral cadence, and Windows host security — escalating only when evidence warrants."
+        title="Cross-Module Evidence Correlation & Triage"
+        subtitle="Three independent risk tracks (Media, Behavioral, Windows Host) correlated without blind averaging. Review evidence explanations and apply reversible operator actions."
         actions={
-          <button
-            type="button"
-            onClick={load}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold gj-card cursor-pointer"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh Correlations
+          <button type="button" onClick={load} className="gj-btn-secondary">
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Refresh Correlations</span>
           </button>
         }
       />
 
-      {/* Three Independent Domain Cards */}
+      {/* Three Independent Domain Posture Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { k: "mediaManipulationRisk", title: "Media Manipulation (Vision/Echo)", val: domains.mediaManipulationRisk?.score, unit: "risk", status: domains.mediaManipulationRisk?.status },
-          { k: "behavioralConsistency", title: "Behavioral Consistency (Cadence)", val: domains.behavioralConsistency?.consistency_score, unit: "match", status: domains.behavioralConsistency?.status },
-          { k: "deviceRisk", title: "Device & Logon Risk (Sentinel)", val: domains.deviceRisk?.score, unit: "risk", status: domains.deviceRisk?.status },
+          { k: "mediaManipulationRisk", title: "Media Manipulation (Vision / Echo)", val: domains.mediaManipulationRisk?.score, status: domains.mediaManipulationRisk?.status },
+          { k: "behavioralConsistency", title: "Behavioral Consistency (Cadence)", val: domains.behavioralConsistency?.consistency_score, status: domains.behavioralConsistency?.status },
+          { k: "deviceRisk", title: "Device & Logon Risk (Sentinel)", val: domains.deviceRisk?.score, status: domains.deviceRisk?.status },
         ].map((card) => (
-          <div key={card.k} className="gj-card p-4 space-y-2">
-            <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">{card.title}</div>
-            <div className="text-2xl font-extrabold">
-              {typeof card.val === "number" ? `${Math.round(card.val * 100)}%` : "N/A"}
+          <div key={card.k} className="gj-card p-4 flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">{card.title}</div>
+              <div className="text-xl font-black tabular-nums mt-0.5 text-[var(--gj-text)]">
+                {typeof card.val === "number" ? `${Math.round(card.val * 100)}%` : "N/A"}
+              </div>
             </div>
-            <div className="gj-pill bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)]">
+            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
               {card.status || "idle"}
-            </div>
+            </span>
           </div>
         ))}
       </div>
 
-      {/* Muted Sources Strip */}
       {mutedSources.length > 0 && (
-        <div className="gj-card p-4 flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-bold">Muted Alert Sources:</span>
+        <div className="gj-card p-3.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-[var(--gj-text)]">Muted Alert Sources:</span>
           {mutedSources.map((src) => (
             <button
               key={src}
@@ -95,100 +99,162 @@ export const ShieldPage: React.FC = () => {
         </div>
       )}
 
-      {/* Correlated Incidents Feed */}
-      <section className="gj-card p-5 space-y-4">
-        <h2 className="text-sm font-bold flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[var(--gj-crimson)]" />
-          Correlated Incidents & Reversible Triage ({incidents.length})
-        </h2>
+      {/* Two-Pane Investigation Queue + Detail Drawer */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section className="lg:col-span-5 gj-card p-5 space-y-3">
+          <h2 className="text-sm font-bold flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            Incident Queue ({incidents.length})
+          </h2>
 
-        {incidents.length === 0 ? (
-          <div className="gj-card-muted p-6 text-center text-xs text-[var(--gj-text-muted)]">
-            No correlated incidents recorded yet. Incidents appear when independent domain triggers align or high-confidence coercion occurs inside protected communications.
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {incidents.map((inc) => (
-              <div key={inc.id} className="gj-card-muted p-4 space-y-2.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-bold">
-                    <ShieldAlert
-                      className={`w-4 h-4 ${
-                        inc.severity === "critical" || inc.severity === "high"
-                          ? "text-[var(--gj-crimson)]"
-                          : "text-[var(--gj-amber)]"
-                      }`}
-                    />
-                    <span>{inc.title}</span>
+          {incidents.length === 0 ? (
+            <div className="gj-card-muted p-6 text-center text-xs text-[var(--gj-text-muted)]">
+              No correlated incidents recorded yet. Incidents appear when domain triggers align within active monitoring scopes.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[460px] overflow-y-auto gj-scroll-thin pr-1">
+              {incidents.map((inc) => {
+                const isSelected = selectedIncident?.id === inc.id;
+                return (
+                  <button
+                    key={inc.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedId(inc.id)}
+                    className={`w-full text-left p-3.5 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
+                      isSelected
+                        ? "bg-[var(--gj-surface-hover)] border-[var(--gj-crimson)]"
+                        : "gj-card-muted hover:border-[var(--gj-border-strong)]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-[var(--gj-text)] truncate">{inc.title}</span>
+                      <span className="gj-pill bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)] shrink-0">
+                        {inc.severity}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-[var(--gj-text-muted)]">
+                      <span>{inc.source_id || "system"}</span>
+                      <span>{inc.status}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="lg:col-span-7 gj-hud-panel p-5 space-y-4">
+          {!selectedIncident ? (
+            <div className="p-10 text-center text-xs text-[var(--gj-text-muted)]">
+              Select an incident from the queue to inspect cross-module evidence and apply triage actions.
+            </div>
+          ) : (
+            <div className="space-y-4 text-xs">
+              <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[var(--gj-border-subtle)]">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-bold text-sm text-[var(--gj-text)]">
+                    <ShieldAlert className="w-4 h-4 text-[var(--gj-crimson)] shrink-0" aria-hidden="true" />
+                    <span>{selectedIncident.title}</span>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="gj-pill bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)]">
-                      {inc.severity}
-                    </span>
-                    <span className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)]">
-                      {inc.status}
-                    </span>
+                  <div className="font-mono text-[11px] text-[var(--gj-text-muted)]">
+                    ID {selectedIncident.id} • Source: {selectedIncident.source_id || "host"}
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="gj-pill bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)]">
+                    {selectedIncident.severity}
+                  </span>
+                  <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)]">
+                    {selectedIncident.status}
+                  </span>
+                </div>
+              </div>
 
-                <p className="text-[var(--gj-text-secondary)]">{inc.explanation}</p>
+              <div className="space-y-1">
+                <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                  Correlation Explanation
+                </div>
+                <p className="text-sm text-[var(--gj-text-secondary)] leading-relaxed">
+                  {selectedIncident.explanation}
+                </p>
+              </div>
 
-                {(inc.recommended_actions || []).length > 0 && (
-                  <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-[var(--gj-text-muted)]">
-                    {inc.recommended_actions.map((act: string, i: number) => (
+              {(selectedIncident.evidence || []).length > 0 && (
+                <div className="space-y-2">
+                  <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                    Supporting Signals
+                  </div>
+                  <div className="space-y-1.5">
+                    {selectedIncident.evidence.map((ev: any, idx: number) => (
+                      <div key={idx} className="gj-card-muted p-2.5 font-mono text-[11px]">
+                        {JSON.stringify(ev)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {(selectedIncident.recommended_actions || []).length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                    Recommended Operator Steps
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-[var(--gj-text-secondary)]">
+                    {selectedIncident.recommended_actions.map((act: string, i: number) => (
                       <li key={i}>{act}</li>
                     ))}
                   </ul>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={busyId === inc.id}
-                    onClick={() => handleFeedback(inc.id, "reviewed")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold gj-card hover:border-[var(--gj-emerald)] cursor-pointer"
-                  >
-                    <CheckCircle2 className="w-3 h-3 text-[var(--gj-emerald)]" />
-                    Mark Reviewed
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyId === inc.id}
-                    onClick={() => handleFeedback(inc.id, "false_positive")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold gj-card hover:border-[var(--gj-amber)] cursor-pointer"
-                  >
-                    False Positive
-                  </button>
-                  {inc.status !== "open" && (
-                    <button
-                      type="button"
-                      disabled={busyId === inc.id}
-                      onClick={() => handleFeedback(inc.id, "open")}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold gj-card cursor-pointer"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      Reopen
-                    </button>
-                  )}
-                  {inc.source_id && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await muteShieldSource(inc.source_id, true);
-                        await load();
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold gj-card text-[var(--gj-text-muted)] cursor-pointer"
-                    >
-                      <VolumeX className="w-3 h-3" />
-                      Mute Source
-                    </button>
-                  )}
                 </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--gj-border-subtle)]">
+                <button
+                  type="button"
+                  disabled={busyId === selectedIncident.id}
+                  onClick={() => handleFeedback(selectedIncident.id, "reviewed")}
+                  className="gj-btn-secondary border-[var(--gj-emerald)] text-[var(--gj-emerald)]"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Mark Reviewed</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === selectedIncident.id}
+                  onClick={() => handleFeedback(selectedIncident.id, "false_positive")}
+                  className="gj-btn-secondary"
+                >
+                  False Positive
+                </button>
+                {selectedIncident.status !== "open" && (
+                  <button
+                    type="button"
+                    disabled={busyId === selectedIncident.id}
+                    onClick={() => handleFeedback(selectedIncident.id, "open")}
+                    className="gj-btn-secondary"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reopen</span>
+                  </button>
+                )}
+                {selectedIncident.source_id && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await muteShieldSource(selectedIncident.source_id, true);
+                      await load();
+                    }}
+                    className="gj-btn-secondary text-[var(--gj-text-muted)]"
+                  >
+                    <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Mute Source</span>
+                  </button>
+                )}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };
