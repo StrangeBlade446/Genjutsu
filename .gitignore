@@ -66,3 +66,12 @@ Thumbs.db
 # Electron
 out/
 release/
+
+# Gravitas local runtime state & Vault sensitive enrollment/evidence artifacts
+.gravitas/
+vault_data/
+*.enc
+*.dpapi
+*.sqlite-wal
+*.sqlite-shm
+
