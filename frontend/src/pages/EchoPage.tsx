@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   AudioWaveform,
   Upload,
@@ -50,11 +50,22 @@ export const EchoPage: React.FC<EchoPageProps> = ({
   const [liveBusy, setLiveBusy] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<MediaAnalysisResult | null>(null);
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setAudioPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setAudioPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   const isRunning = Boolean(status?.monitoring?.active);
 
@@ -62,7 +73,7 @@ export const EchoPage: React.FC<EchoPageProps> = ({
     ? result.audio_summary.bins
     : waveformBins.length
     ? waveformBins
-    : Array.from({ length: 32 }, (_, i) => (isRunning ? 0.18 + ((i * 7) % 10) * 0.04 : 0.08));
+    : Array.from({ length: 48 }, (_, i) => (isRunning ? 0.16 + ((i * 7) % 10) * 0.04 : 0.07));
 
   const toggleMicPermission = async () => {
     setError(null);
@@ -136,8 +147,8 @@ export const EchoPage: React.FC<EchoPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module B • Genjutsu Echo"
-        title="On-Screen Audio Calls & Synthetic Voice Detection"
-        subtitle="Monitor live deepfake audio calls (WASAPI loopback + optional microphone) or inspect uploaded audio clips using AASIST-L, Wav2Vec2 Deepfake v2, and local Whisper."
+        title="On-Screen Audio Calls & Speech Forensics"
+        subtitle="Inspect acoustic waveforms, monitor live deepfake voice calls (WASAPI loopback + optional microphone), or review uploaded recordings with local Whisper transcription."
         monitoringActive={isRunning}
         onEmergencyStop={async () => {
           await triggerEmergencyStop();
@@ -146,71 +157,84 @@ export const EchoPage: React.FC<EchoPageProps> = ({
         actions={
           <button
             type="button"
+            aria-pressed={micAllowed}
             onClick={toggleMicPermission}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer border ${
+            className={`gj-btn-secondary ${
               micAllowed
-                ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)] border-[var(--gj-emerald)]/30"
-                : "gj-card text-[var(--gj-text-secondary)]"
+                ? "border-[var(--gj-emerald)] text-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)]"
+                : ""
             }`}
           >
-            {micAllowed ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-            {micAllowed ? "Microphone Opt-In: ON" : "Microphone Capture: OFF"}
+            {micAllowed ? (
+              <Mic className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <MicOff className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{micAllowed ? "Microphone Opt-In: ON" : "Microphone: OFF"}</span>
           </button>
         }
       />
 
       {error && (
-        <div className="gj-card p-3.5 border-[var(--gj-crimson)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] font-medium">
-          {error}
+        <div role="alert" className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
-      {/* Real Backend Waveform & Segment Visualization */}
-      <section className="gj-card p-5 space-y-4">
+      {/* Full-Width Acoustic Waveform & Playback Deck (Audio-Centric Design) */}
+      <section className="gj-hud-panel p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AudioWaveform className="w-4 h-4 text-[var(--gj-crimson)]" />
-            <h2 className="text-sm font-bold">Acoustic Envelope Telemetry</h2>
+            <AudioWaveform className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            <h2 className="text-sm font-bold">Acoustic Envelope & Playback Deck</h2>
           </div>
-          <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">
+          <div className="text-[11px] font-mono tabular-nums text-[var(--gj-text-muted)]">
             {result?.audio_summary
               ? `${result.audio_summary.duration_sec}s • ${result.audio_summary.sample_rate} Hz • Peak ${result.audio_summary.peak_db} dB`
               : `Channel: ${audioChannel} • Live status: ${audioFusion?.label || status?.live_status?.audio || "idle"}`}
           </div>
         </div>
 
-        <div className="h-28 w-full gj-card-muted px-4 py-3 flex items-end gap-1.5 overflow-hidden">
+        <div
+          aria-label="Audio amplitude waveform"
+          className="h-28 w-full gj-card-muted px-4 py-3 flex items-end gap-1 overflow-hidden"
+        >
           {bins.map((val, idx) => {
-            const pct = Math.max(8, Math.min(100, Math.round(val * 100)));
+            const pct = Math.max(6, Math.min(100, Math.round(val * 100)));
             return (
               <div
                 key={idx}
                 style={{ height: `${pct}%` }}
                 className={`flex-1 rounded-full transition-all duration-150 ${
-                  pct > 75 ? "bg-[#C52B3A]" : "bg-[#17191D]/65"
+                  pct > 75 ? "bg-[var(--gj-crimson)]" : "bg-[var(--gj-text-secondary)]/55"
                 }`}
               />
             );
           })}
         </div>
+
+        {audioPreviewUrl && (
+          <audio controls src={audioPreviewUrl} className="w-full h-10" />
+        )}
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Live On-Screen Audio & Deepfake Call Capture */}
-        <section className="gj-card p-5 space-y-4">
+        <section className="lg:col-span-5 gj-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold flex items-center gap-2">
-              <PhoneCall className="w-4 h-4 text-[var(--gj-crimson)]" />
-              Live On-Screen Audio / Deepfake Call Detection
+              <PhoneCall className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+              Live On-Screen Audio Calls
             </h2>
-            <span className="gj-pill bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)]">
+            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
               {status?.live_status?.audio || "idle"}
             </span>
           </div>
 
           <div className="space-y-3">
             <label className="block text-xs font-semibold text-[var(--gj-text-secondary)]">
-              Call Window or Display Source (System Loopback Audio)
+              Call Window or Display Source (WASAPI Loopback)
               <select
                 value={selectedSourceId || sources[0]?.id || ""}
                 onChange={(e) => setSelectedSourceId(e.target.value)}
@@ -231,8 +255,8 @@ export const EchoPage: React.FC<EchoPageProps> = ({
                 onChange={(e) => setScope(e.target.value as SourceScope)}
                 className="gj-input w-full mt-1.5 px-3 py-2 text-xs"
               >
-                <option value="protected_communication">PROTECTED COMMUNICATION (Deepfake Audio Call Alerts)</option>
-                <option value="analysis_only">ANALYSIS ONLY (Stream / Media Audio Check)</option>
+                <option value="protected_communication">Protected Communication (Deepfake Audio Call)</option>
+                <option value="analysis_only">Analysis Only (Media / Stream Check)</option>
               </select>
             </label>
 
@@ -244,7 +268,7 @@ export const EchoPage: React.FC<EchoPageProps> = ({
                   onChange={(e) => setIncludeMic(e.target.checked)}
                   className="w-4 h-4 accent-[#C52B3A]"
                 />
-                Include Local Microphone
+                <span>Include Local Microphone</span>
               </label>
 
               <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
@@ -254,12 +278,12 @@ export const EchoPage: React.FC<EchoPageProps> = ({
                   onChange={(e) => setAlsoVideo(e.target.checked)}
                   className="w-4 h-4 accent-[#C52B3A]"
                 />
-                Also Monitor On-Screen Video
+                <span>Also Monitor On-Screen Video</span>
               </label>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div>
             {isRunning ? (
               <button
                 type="button"
@@ -270,25 +294,25 @@ export const EchoPage: React.FC<EchoPageProps> = ({
                   onRefresh?.();
                   setLiveBusy(false);
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#C52B3A] text-white cursor-pointer"
+                className="gj-btn-primary w-full"
               >
-                <Square className="w-3.5 h-3.5" />
-                Stop On-Screen Audio
+                <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Stop On-Screen Audio</span>
               </button>
             ) : (
               <button
                 type="button"
                 disabled={liveBusy}
                 onClick={handleStartLiveAudio}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] transition-colors cursor-pointer"
+                className="gj-btn-primary w-full"
               >
-                <Play className="w-3.5 h-3.5" />
-                Start On-Screen Audio Detection
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Start On-Screen Audio Detection</span>
               </button>
             )}
           </div>
 
-          <div className="gj-card-muted p-4 space-y-2 text-xs">
+          <div className="gj-card-muted p-4 space-y-2 text-xs tabular-nums">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[var(--gj-text-muted)]">Audio Chunks Analyzed</span>
               <span className="font-bold">{status?.monitoring?.audio_chunks ?? 0}</span>
@@ -297,73 +321,74 @@ export const EchoPage: React.FC<EchoPageProps> = ({
               <span className="font-mono text-[var(--gj-text-muted)]">Live Fusion Verdict</span>
               <span className="font-bold">{audioFusion?.label || status?.live_status?.audio || "idle"}</span>
             </div>
-            {status?.monitoring?.last_error && (
-              <div className="text-[11px] text-[var(--gj-amber)] pt-1 border-t border-[var(--gj-border)]">
-                Audio capture notice: {status.monitoring.last_error}
-              </div>
-            )}
           </div>
         </section>
 
-        {/* Upload Audio Analysis + Per-Model Output */}
-        <section className="gj-card p-5 space-y-4">
+        {/* Upload Audio Analysis + Per-Model Output + Whisper */}
+        <section className="lg:col-span-7 gj-card p-5 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
-            <Upload className="w-4 h-4 text-[var(--gj-crimson)]" />
-            Analyze Uploaded Audio (.wav / .mp3 / .m4a / .flac)
+            <Upload className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            Audio File Forensics & Speech Transcript
           </h2>
 
-          <div
+          <button
+            type="button"
             onClick={() => fileRef.current?.click()}
-            className="border-2 border-dashed border-[var(--gj-border-strong)] hover:border-[var(--gj-crimson)] rounded-2xl p-5 text-center cursor-pointer transition-colors"
+            className="w-full border-2 border-dashed border-[var(--gj-border)] hover:border-[var(--gj-crimson)] rounded-2xl p-5 text-center cursor-pointer transition-colors"
           >
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"
-              className="hidden"
-              onChange={(e) => {
-                setSelectedFile(e.target.files?.[0] || null);
-                setResult(null);
-              }}
-            />
-            <AudioWaveform className="w-6 h-6 mx-auto mb-2 text-[var(--gj-crimson)]" />
-            <div className="text-xs font-bold">
-              {selectedFile ? selectedFile.name : "Drop or choose audio file"}
+            <AudioWaveform className="w-6 h-6 mx-auto mb-2 text-[var(--gj-crimson)]" aria-hidden="true" />
+            <div className="text-xs font-bold text-[var(--gj-text)]">
+              {selectedFile ? selectedFile.name : "Choose .wav / .mp3 / .m4a / .flac / .ogg"}
             </div>
             <div className="text-[11px] text-[var(--gj-text-muted)] mt-1">
               Decoded via PyAV / FFmpeg mono 16kHz pipeline; source bytes discarded immediately after scan.
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-2.5">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac"
+            className="hidden"
+            onChange={(e) => {
+              setSelectedFile(e.target.files?.[0] || null);
+              setResult(null);
+            }}
+          />
+
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               disabled={!selectedFile || busy}
               onClick={handleAnalyzeAudio}
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] disabled:opacity-45 cursor-pointer transition-colors"
+              className="gj-btn-primary"
             >
-              {busy ? "Analyzing Audio Windows..." : "Run Echo Deepfake Check"}
+              <span>{busy ? "Analyzing Audio Windows..." : "Run Echo Deepfake Check"}</span>
             </button>
             {result?.record_id && !saved && (
               <button
                 type="button"
                 onClick={handleSaveEvidence}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-[var(--gj-border)] hover:border-[var(--gj-crimson)] cursor-pointer"
+                className="gj-btn-secondary"
               >
-                <BookmarkCheck className="w-3.5 h-3.5 text-[var(--gj-crimson)]" />
-                Save Evidence
+                <BookmarkCheck className="w-3.5 h-3.5 text-[var(--gj-crimson)]" aria-hidden="true" />
+                <span>Save Evidence</span>
               </button>
             )}
-            {saved && <span className="text-xs font-semibold text-[var(--gj-emerald)]">Saved to Vault</span>}
+            {saved && (
+              <span className="gj-pill bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]">
+                Saved to Vault
+              </span>
+            )}
           </div>
 
           {(result || audioFusion) && (
-            <div className="space-y-2.5 text-xs pt-2 border-t border-[var(--gj-border)]">
+            <div className="space-y-2.5 text-xs pt-2 border-t border-[var(--gj-border-subtle)]">
               {(result?.audio?.results || audioFusion?.results || []).map((r: any) => (
                 <div key={r.model_id} className="gj-card-muted p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold">{r.model_id}</span>
-                    <span className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)]">
+                    <span className="font-mono font-bold text-[var(--gj-text)]">{r.model_id}</span>
+                    <span className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)] tabular-nums">
                       {r.decision || r.status}{" "}
                       {typeof r.raw_score === "number" ? `(${r.raw_score.toFixed(3)})` : ""}
                     </span>
@@ -377,7 +402,7 @@ export const EchoPage: React.FC<EchoPageProps> = ({
                   <div className="font-mono text-[11px] uppercase text-[var(--gj-text-muted)]">
                     Local Whisper Transcript ({result.transcript.status})
                   </div>
-                  <p className="text-xs text-[var(--gj-text)]">
+                  <p className="text-xs text-[var(--gj-text)] leading-relaxed">
                     {result.transcript.text || result.transcript.detail || "No intelligible speech captured."}
                   </p>
                 </div>
@@ -386,9 +411,9 @@ export const EchoPage: React.FC<EchoPageProps> = ({
               {result?.overall && (
                 <div className="flex items-center gap-2 text-xs font-semibold pt-1">
                   {result.overall.label === "concerning_evidence" ? (
-                    <AlertTriangle className="w-4 h-4 text-[var(--gj-crimson)]" />
+                    <AlertTriangle className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
                   ) : (
-                    <ShieldCheck className="w-4 h-4 text-[var(--gj-emerald)]" />
+                    <ShieldCheck className="w-4 h-4 text-[var(--gj-emerald)]" aria-hidden="true" />
                   )}
                   <span>{result.overall.summary}</span>
                 </div>
