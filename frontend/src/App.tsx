@@ -345,6 +345,7 @@ const AppContent: React.FC = () => {
                 path="/scope"
                 element={
                   <ScopePage
+                    status={status}
                     sources={sources}
                     onRefresh={() => {
                       refreshStatus();
