@@ -383,7 +383,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             id="dash-source"
             value={selectedSourceId || sources[0]?.id || ""}
             onChange={(e) => setSelectedSourceId(e.target.value)}
-            className="gj-input px-3 py-2 text-xs font-medium flex-1 min-w-[200px]"
+            className="gj-input px-3 py-2 text-xs font-medium flex-1 w-full sm:w-auto sm:min-w-[200px]"
           >
             {sources.map((s) => (
               <option key={s.id} value={s.id}>

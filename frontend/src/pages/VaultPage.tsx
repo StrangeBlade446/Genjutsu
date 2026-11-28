@@ -320,7 +320,12 @@ export const VaultPage: React.FC<VaultPageProps> = ({
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto gj-scroll-thin">
+            <div
+              role="region"
+              aria-label="Scrollable encrypted vault ledger"
+              tabIndex={0}
+              className="overflow-x-auto max-h-[420px] overflow-y-auto gj-scroll-thin focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gj-focus-ring)]"
+            >
               <table className="gj-table">
                 <caption className="visually-hidden">Encrypted Vault Records</caption>
                 <thead>

@@ -371,7 +371,7 @@ export const SentinelPage: React.FC<SentinelPageProps> = ({
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter account, IP, process, port..."
-                className="gj-input pl-8 pr-3 py-2 text-xs min-w-[220px]"
+                className="gj-input pl-8 pr-3 py-2 text-xs w-full sm:w-auto sm:min-w-[220px]"
               />
             </div>
 
@@ -457,7 +457,12 @@ export const SentinelPage: React.FC<SentinelPageProps> = ({
             animate={{ opacity: 1 }}
             transition={{ duration: 0.12 }}
           >
-            <div className="overflow-x-auto max-h-[460px] overflow-y-auto gj-scroll-thin">
+            <div
+              role="region"
+              aria-label="Scrollable telemetry table"
+              tabIndex={0}
+              className="overflow-x-auto max-h-[460px] overflow-y-auto gj-scroll-thin focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gj-focus-ring)]"
+            >
               {tab === "logons" && (
                 <table className="gj-table">
                   <caption className="visually-hidden">Windows Security Logon Events</caption>

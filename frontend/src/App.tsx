@@ -192,7 +192,7 @@ const AppContent: React.FC = () => {
 
       {/* MAIN ROUTED APPLICATION CONTENT */}
       <div
-        className={`flex-1 flex flex-col min-h-screen w-full relative z-10 transition-[padding] duration-200 ${
+        className={`flex-1 min-w-0 flex flex-col min-h-screen w-full relative z-10 transition-[padding] duration-200 ${
           !isLanding && isSidebarPinned ? "md:pl-64" : "md:pl-20"
         }`}
       >
@@ -200,7 +200,9 @@ const AppContent: React.FC = () => {
           id="main-content"
           tabIndex={-1}
           role="main"
-          className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10 focus:outline-none"
+          className={`flex-1 max-w-7xl w-full mx-auto px-4 pb-6 sm:px-6 lg:px-8 relative z-10 focus:outline-none ${
+            isLanding ? "pt-4 sm:pt-6 lg:pt-8" : "pt-16 md:pt-6 lg:pt-8"
+          }`}
         >
           <Suspense
             fallback={

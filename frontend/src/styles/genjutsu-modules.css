@@ -420,6 +420,14 @@
   }
 }
 
+@media (pointer: coarse) {
+  .gj-btn-primary,
+  .gj-btn-secondary,
+  .gj-btn-destructive {
+    min-height: 2.75rem;
+  }
+}
+
 @media (forced-colors: active) {
   .gj-card,
   .gj-card-muted,
