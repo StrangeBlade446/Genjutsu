@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -8,6 +10,17 @@ try:
     import cv2
 except ImportError:  # pragma: no cover
     cv2 = None
+
+
+@lru_cache(maxsize=4)
+def _get_cascade(filename: str):
+    if cv2 is None:
+        return None
+    cascade_path = Path(cv2.data.haarcascades) / filename
+    if not cascade_path.exists():
+        return None
+    det = cv2.CascadeClassifier(str(cascade_path))
+    return det if not det.empty() else None
 
 
 def sample_video_frames(
@@ -45,25 +58,41 @@ def sample_video_frames(
     return frames, meta
 
 
-def detect_face_bgr(frame: np.ndarray) -> np.ndarray | None:
-    if cv2 is None:
-        return None
+def detect_faces_bgr(frame: np.ndarray, max_faces: int = 4) -> list[dict[str, Any]]:
+    """Detect faces in a BGR frame and return crops with bounding boxes, largest first."""
+    if cv2 is None or frame is None or frame.size == 0:
+        return []
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    cascade_path = Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml"
-    if not cascade_path.exists():
-        return None
-    detector = cv2.CascadeClassifier(str(cascade_path))
-    faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(48, 48))
+    faces = ()
+    for name in ("haarcascade_frontalface_default.xml", "haarcascade_frontalface_alt2.xml"):
+        detector = _get_cascade(name)
+        if detector is None:
+            continue
+        found = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(48, 48))
+        if len(found) > 0:
+            faces = found
+            break
     if len(faces) == 0:
-        return None
-    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
-    pad = int(0.15 * max(w, h))
-    x0 = max(0, x - pad)
-    y0 = max(0, y - pad)
-    x1 = min(frame.shape[1], x + w + pad)
-    y1 = min(frame.shape[0], y + h + pad)
-    crop = frame[y0:y1, x0:x1]
-    return crop if crop.size else None
+        return []
+    ordered = sorted(faces, key=lambda f: int(f[2]) * int(f[3]), reverse=True)[:max_faces]
+    results: list[dict[str, Any]] = []
+    h_img, w_img = frame.shape[:2]
+    for x, y, w, h in ordered:
+        x, y, w, h = int(x), int(y), int(w), int(h)
+        pad = int(0.15 * max(w, h))
+        x0 = max(0, x - pad)
+        y0 = max(0, y - pad)
+        x1 = min(w_img, x + w + pad)
+        y1 = min(h_img, y + h + pad)
+        crop = frame[y0:y1, x0:x1]
+        if crop.size > 0:
+            results.append({"box": [x0, y0, x1, y1], "crop": crop})
+    return results
+
+
+def detect_face_bgr(frame: np.ndarray) -> np.ndarray | None:
+    faces = detect_faces_bgr(frame, max_faces=1)
+    return faces[0]["crop"] if faces else None
 
 
 def bgr_to_rgb_resized(frame: np.ndarray, size: int) -> np.ndarray:
@@ -88,7 +117,7 @@ def temporal_anomaly_score(frames_bgr: list[np.ndarray]) -> tuple[float | None, 
         return None, "Fewer than 3 face crops; temporal check skipped.", len(crops)
     diffs = []
     flows = []
-    for a, b in zip(crops, crops[1:]):
+    for a, b in zip(crops, crops[1:], strict=False):
         diffs.append(float(np.mean(np.abs(a - b))))
         flow = cv2.calcOpticalFlowFarneback(
             (a * 255).astype(np.uint8),

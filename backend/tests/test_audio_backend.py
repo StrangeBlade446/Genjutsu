@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from backend.config import load_settings
-from backend.detectors.audio.preprocess import is_silence, load_mono_pcm, resample_linear, window_audio
+from backend.detectors.audio.preprocess import is_silence, load_mono_pcm
 from backend.detectors.model_registry import ModelRegistry
 from backend.detectors.runtime import InferenceRuntime
 from backend.media_probe import ffmpeg_bin

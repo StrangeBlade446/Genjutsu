@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.alerts.cooldowns import AlertGate, AlertRecord
+from backend.alerts.cooldowns import AlertGate
 from backend.config import Settings, load_settings
 from backend.detectors.model_registry import ModelRegistry
 from backend.detectors.runtime import InferenceRuntime
@@ -42,8 +42,8 @@ class AppState:
     jobs: dict[str, dict] = field(default_factory=dict)
 
 
-def build_state() -> AppState:
-    settings = load_settings()
+def build_state(settings: Settings | None = None) -> AppState:
+    settings = settings or load_settings()
     registry = ModelRegistry(settings)
     runtime = InferenceRuntime(registry, device=settings.models.device)
     retention = RetentionManager(settings.temp_path(), settings.privacy.max_retention_seconds)

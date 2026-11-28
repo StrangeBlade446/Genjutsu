@@ -25,19 +25,6 @@ def run_analysis(state: AppState, src: Path, original_name: str) -> dict:
     started = time.perf_counter()
     job_id = uuid.uuid4().hex
     job_dir = state.retention.job_dir(job_id)
-    dest = job_dir / safe_job_filename(original_name)
-    shutil.copy2(src, dest)
-    info = validate_upload(
-        dest,
-        max_bytes=state.settings.media.max_upload_bytes,
-        original_name=original_name,
-    )
-    probe = probe_media(dest)
-    if probe["duration_seconds"] > state.settings.media.max_duration_seconds:
-        raise MediaValidationError(
-            f"Duration {probe['duration_seconds']:.1f}s exceeds "
-            f"{state.settings.media.max_duration_seconds}s limit."
-        )
 
     frames: list[np.ndarray] = []
     frame_meta = {"sampled": 0}
@@ -48,6 +35,20 @@ def run_analysis(state: AppState, src: Path, original_name: str) -> dict:
     audio_path = None
 
     try:
+        dest = job_dir / safe_job_filename(original_name)
+        shutil.copy2(src, dest)
+        info = validate_upload(
+            dest,
+            max_bytes=state.settings.media.max_upload_bytes,
+            original_name=original_name,
+        )
+        probe = probe_media(dest)
+        if probe["duration_seconds"] > state.settings.media.max_duration_seconds:
+            raise MediaValidationError(
+                f"Duration {probe['duration_seconds']:.1f}s exceeds "
+                f"{state.settings.media.max_duration_seconds}s limit."
+            )
+
         if info["kind"] == "video":
             frames, frame_meta = sample_video_frames(
                 dest,
@@ -173,6 +174,7 @@ class AnalysisPipeline:
 
     def analyse_file(self, src: Path, original_name: str) -> dict:
         from backend.state import build_state
+
         state = build_state(self.settings)
         state.runtime = self.runtime
         state.retention = self.retention

@@ -11,7 +11,7 @@ from backend.detectors.fusion import DetectorResult
 from backend.detectors.model_registry import ModelRegistry
 from backend.detectors.video.preprocess import (
     bgr_to_rgb_resized,
-    detect_face_bgr,
+    detect_faces_bgr,
     temporal_anomaly_score,
 )
 
@@ -149,26 +149,77 @@ class InferenceRuntime:
             import torch
             from PIL import Image
 
+            started = time.perf_counter()
+            non_blank = [f for f in frames_bgr if f is not None and f.size > 0 and float(np.std(f)) >= 2.0]
+            if not non_blank:
+                return DetectorResult(
+                    model_id=model_id,
+                    status="ok",
+                    decision="unable_to_determine",
+                    frames_or_windows=len(frames_bgr),
+                    detail="Blank or uniform frames; no visual content to evaluate.",
+                    latency_ms=round((time.perf_counter() - started) * 1000.0, 2),
+                )
+
             bundle = self._models[model_id]
             processor = bundle["processor"]
             model = bundle["model"]
             device = bundle["device"]
             size = int((card.input.get("size") or [224, 224])[0])
             fake_scores: list[float] = []
+            frame_segments: list[dict[str, Any]] = []
+            total_faces = 0
             used = 0
-            for frame in frames_bgr:
-                crop = detect_face_bgr(frame)
-                rgb = bgr_to_rgb_resized(crop if crop is not None else frame, size)
-                image = Image.fromarray(rgb)
-                inputs = processor(images=image, return_tensors="pt")
-                inputs = {k: v.to(device) for k, v in inputs.items()}
-                with torch.no_grad():
-                    logits = model(**inputs).logits[0]
-                    probs = torch.softmax(logits, dim=-1)
-                fake_scores.append(_fake_class_score(model, probs))
+            for idx, frame in enumerate(non_blank):
+                faces = detect_faces_bgr(frame, max_faces=3)
+                total_faces += len(faces)
+                if faces:
+                    face_scores: list[float] = []
+                    face_boxes: list[list[int]] = []
+                    for f in faces:
+                        rgb = bgr_to_rgb_resized(f["crop"], size)
+                        image = Image.fromarray(rgb)
+                        inputs = processor(images=image, return_tensors="pt")
+                        inputs = {k: v.to(device) for k, v in inputs.items()}
+                        with torch.no_grad():
+                            logits = model(**inputs).logits[0]
+                            probs = torch.softmax(logits, dim=-1)
+                        face_scores.append(_fake_class_score(model, probs))
+                        face_boxes.append(f["box"])
+                    frame_score = float(max(face_scores))
+                    fake_scores.append(frame_score)
+                    frame_segments.append(
+                        {
+                            "frame_index": idx,
+                            "faces_detected": len(faces),
+                            "face_boxes": face_boxes,
+                            "face_scores": [round(s, 4) for s in face_scores],
+                            "score": round(frame_score, 4),
+                        }
+                    )
+                else:
+                    rgb = bgr_to_rgb_resized(frame, size)
+                    image = Image.fromarray(rgb)
+                    inputs = processor(images=image, return_tensors="pt")
+                    inputs = {k: v.to(device) for k, v in inputs.items()}
+                    with torch.no_grad():
+                        logits = model(**inputs).logits[0]
+                        probs = torch.softmax(logits, dim=-1)
+                    frame_score = _fake_class_score(model, probs)
+                    fake_scores.append(frame_score)
+                    frame_segments.append(
+                        {
+                            "frame_index": idx,
+                            "faces_detected": 0,
+                            "face_boxes": [],
+                            "face_scores": [],
+                            "score": round(frame_score, 4),
+                        }
+                    )
                 used += 1
             mean_score = float(np.mean(fake_scores)) if fake_scores else None
             threshold = float(card.score.get("threshold", 0.65))
+            latency_ms = round((time.perf_counter() - started) * 1000.0, 2)
             if mean_score is None:
                 return DetectorResult(
                     model_id=model_id,
@@ -179,7 +230,12 @@ class InferenceRuntime:
             decision = (
                 "concerning_evidence" if mean_score >= threshold else "no_concerning_evidence"
             )
-            card.last_inference = f"mean_fake_score={mean_score:.4f} frames={used}"
+            face_note = (
+                f"{total_faces} face crops evaluated"
+                if total_faces > 0
+                else "no faces detected (evaluated full frames; lower reliability)"
+            )
+            card.last_inference = f"mean_fake_score={mean_score:.4f} frames={used} ({latency_ms:.0f}ms)"
             return DetectorResult(
                 model_id=model_id,
                 status="ok",
@@ -189,9 +245,11 @@ class InferenceRuntime:
                 threshold=threshold,
                 frames_or_windows=used,
                 detail=(
-                    f"Mean uncalibrated fake-class score {mean_score:.4f} over {used} frames "
-                    f"(threshold {threshold}). Not a probability."
+                    f"Mean uncalibrated fake-class score {mean_score:.4f} over {used} frames; "
+                    f"{face_note} (threshold {threshold}). Not a probability."
                 ),
+                latency_ms=latency_ms,
+                segments=frame_segments,
             )
         except Exception as exc:  # noqa: BLE001
             self.registry.mark_error(model_id, str(exc))
