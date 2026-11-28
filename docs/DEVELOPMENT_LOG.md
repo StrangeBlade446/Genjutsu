@@ -32,8 +32,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 4: On-Screen Detection Backend Tested, Repaired & Audited
-- **Commit Hash:** *(committed below)*
+- **Commit Hash:** `ee10e0e`
 - **Modules Changed:** `backend/capture/monitor.py`, `backend/capture/session.py`, `backend/tests/test_capture_backend.py`, `docs/BACKEND_AUDIT.md`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Fixed BGR->RGB channel inversion in `MonitorController` & `_grab_window`, replaced crashing `speaker.recorder()` with `sc.get_microphone(..., include_loopback=True)`, added GDI handle cleanup in `try...finally`, headless BitBlt honesty, and complete `docs/BACKEND_AUDIT.md`.
 - **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest -v` (29 passed, 0 failed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 5: Genjutsu Vault (Module G) Implemented & Verified
+- **Commit Hash:** *(created on Milestone 5 commit; see `git log` / Milestone 6 entry)*
+- **Modules Changed:** `backend/vault/__init__.py`, `backend/vault/crypto.py`, `backend/vault/store.py`, `backend/config.py`, `backend/tests/test_vault.py`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Implemented Windows DPAPI (`CryptProtectData`/`CryptUnprotectData`) master-key protection with authenticated HMAC-SHA256 + CTR-SHA256 record encryption (`VaultCrypto`), SQLite WAL storage (`VaultStore`) covering profiles (monitoring OFF by default), source policies, consented encrypted Cadence enrollments, opt-in encrypted flagged evidence, Shield incidents, JSON/Markdown export, and hard deletion + `VACUUM`.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_vault.py` (3 passed)
 - **Push Status:** Not pushed (no remote configured)

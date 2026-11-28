@@ -6,7 +6,6 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field
 
-
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -62,6 +61,12 @@ class ModelsConfig(BaseModel):
     directory: str = "models"
 
 
+class VaultConfig(BaseModel):
+    directory: str = "vault_data"
+    encrypt_profiles: bool = True
+    max_temp_retention_seconds: int = Field(default=900, ge=30, le=900)
+
+
 class Settings(BaseModel):
     app: AppConfig = Field(default_factory=AppConfig)
     privacy: PrivacyConfig = Field(default_factory=PrivacyConfig)
@@ -70,9 +75,16 @@ class Settings(BaseModel):
     transcription: TranscriptionConfig = Field(default_factory=TranscriptionConfig)
     alerts: AlertConfig = Field(default_factory=AlertConfig)
     models: ModelsConfig = Field(default_factory=ModelsConfig)
+    vault: VaultConfig = Field(default_factory=VaultConfig)
 
     def temp_path(self) -> Path:
         path = Path(self.privacy.temp_dir)
+        if not path.is_absolute():
+            path = ROOT / path
+        return path
+
+    def vault_path(self) -> Path:
+        path = Path(self.vault.directory)
         if not path.is_absolute():
             path = ROOT / path
         return path
