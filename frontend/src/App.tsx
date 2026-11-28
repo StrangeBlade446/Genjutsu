@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
+import { MotionConfig, motion } from "motion/react";
 import { Sidebar } from "./components/Sidebar";
 import { CircularNav } from "./components/CircularNav";
 import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
@@ -42,6 +51,7 @@ const SettingsPage = lazy(() =>
 const AppContent: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
   const isLanding = location.pathname === "/";
 
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -75,7 +85,6 @@ const AppContent: React.FC = () => {
   const [hasCalibrated, setHasCalibrated] = useState<boolean>(() => {
     return sessionStorage.getItem("genjutsu_calibrated") === "true";
   });
-  const [pendingNavTarget, setPendingNavTarget] = useState<string | null>(null);
 
   const {
     status,
@@ -107,21 +116,25 @@ const AppContent: React.FC = () => {
     loadSources();
   }, [isConnected, loadSources]);
 
+  useEffect(() => {
+    if (navigationType === "PUSH") {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    }
+  }, [location.pathname, navigationType]);
+
   const handleCalibrationComplete = useCallback(() => {
     sessionStorage.setItem("genjutsu_calibrated", "true");
     setHasCalibrated(true);
   }, []);
 
-  const handleNavigateWithEye = useCallback((targetPath: string) => {
-    setPendingNavTarget(targetPath);
-  }, []);
-
-  const handleNavTransitionComplete = useCallback(() => {
-    if (pendingNavTarget) {
-      navigate(pendingNavTarget);
-      setPendingNavTarget(null);
-    }
-  }, [navigate, pendingNavTarget]);
+  const handleDirectNavigate = useCallback(
+    (targetPath: string) => {
+      if (location.pathname !== targetPath) {
+        navigate(targetPath);
+      }
+    },
+    [location.pathname, navigate]
+  );
 
   const handleRefreshAll = useCallback(() => {
     refreshStatus();
@@ -148,7 +161,7 @@ const AppContent: React.FC = () => {
           Skip to main content
         </a>
       )}
-      {/* 1. CINEMATIC EYE CALIBRATION LOADER (1.5s DURATION) */}
+      {/* 1. CINEMATIC EYE CALIBRATION LOADER (GENUINE INITIAL STARTUP ONLY) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
           onComplete={handleCalibrationComplete}
@@ -157,31 +170,18 @@ const AppContent: React.FC = () => {
         />
       )}
 
-      {/* 2. EYE TRANSITION LOADER ON ROUTE SWITCH (1.5s DURATION) */}
-      {pendingNavTarget && (
-        <GenjutsuEyeLoader
-          onComplete={handleNavTransitionComplete}
-          isInitialLaunch={false}
-          minDurationMs={1500}
-        />
-      )}
-
-      {/* 3. PERMANENT LEFT SIDEBAR */}
+      {/* 2. PERMANENT LEFT SIDEBAR */}
       <Sidebar
         status={status}
         isConnected={isConnected}
         onRefresh={handleRefreshAll}
-        onNavigateWithEye={handleNavigateWithEye}
         isPinned={!isLanding && isSidebarPinned}
         onTogglePin={isLanding ? undefined : toggleSidebarPin}
         onEmergencyStop={handleSidebarEmergencyStop}
       />
 
-      {/* 4. EXPANDABLE CIRCULAR NAVIGATION */}
-      <CircularNav
-        onNavigateWithEye={handleNavigateWithEye}
-        isConnected={isConnected}
-      />
+      {/* 3. EXPANDABLE CIRCULAR NAVIGATION */}
+      <CircularNav isConnected={isConnected} />
 
       {/* Floating Alert Toast Notification */}
       <AlertToastOverlay
@@ -204,26 +204,43 @@ const AppContent: React.FC = () => {
         >
           <Suspense
             fallback={
-              <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#667085] font-mono text-xs gap-3">
-                <div className="w-8 h-8 rounded-full border-2 border-[#E4E7EC] border-t-[#C52B3A] animate-spin" />
-                <span>Resolving neural topography...</span>
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-4 py-6 animate-pulse"
+              >
+                <div className="flex items-center gap-3 text-xs font-mono text-[var(--gj-text-muted)]">
+                  <span className="w-4 h-4 rounded-full border-2 border-[var(--gj-border)] border-t-[var(--gj-accent)] animate-spin" />
+                  <span>Loading module view…</span>
+                </div>
+                <div className="h-24 rounded-2xl bg-[var(--gj-surface)] border border-[var(--gj-border)]" />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="h-36 rounded-2xl bg-[var(--gj-surface)] border border-[var(--gj-border)]" />
+                  <div className="h-36 rounded-2xl bg-[var(--gj-surface)] border border-[var(--gj-border)]" />
+                </div>
               </div>
             }
           >
-            <Routes>
-              {/* Protected Immutable Landing Page */}
-              <Route
-                path="/"
-                element={
-                  <LandingPage
-                    status={status}
-                    alerts={alerts}
-                    isConnected={isConnected}
-                    onEnterApp={() => navigate("/dashboard")}
-                    onNavigateWithEye={handleNavigateWithEye}
-                  />
-                }
-              />
+            <motion.div
+              key={location.pathname}
+              initial={isLanding ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <Routes>
+                {/* Protected Immutable Landing Page */}
+                <Route
+                  path="/"
+                  element={
+                    <LandingPage
+                      status={status}
+                      alerts={alerts}
+                      isConnected={isConnected}
+                      onEnterApp={() => navigate("/dashboard")}
+                      onNavigateWithEye={handleDirectNavigate}
+                    />
+                  }
+                />
 
               {/* 1. Security Observatory */}
               <Route
@@ -354,7 +371,8 @@ const AppContent: React.FC = () => {
               <Route path="/privacy" element={<Navigate to="/vault" replace />} />
               <Route path="/models" element={<Navigate to="/settings" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+              </Routes>
+            </motion.div>
           </Suspense>
         </main>
 
@@ -381,9 +399,11 @@ const AppContent: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <AppContent />
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
+    </MotionConfig>
   );
 };
 

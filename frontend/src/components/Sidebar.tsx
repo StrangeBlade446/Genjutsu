@@ -118,7 +118,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
     setHoveredRoute(null);
     if (onNavigateWithEye) {
       onNavigateWithEye(to);
-    } else {
+    } else if (location.pathname !== to) {
       navigate(to);
     }
   };

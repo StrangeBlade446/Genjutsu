@@ -101,7 +101,7 @@ const CircularNavInner: React.FC<CircularNavProps> = ({
     setIsOpen(false);
     if (onNavigateWithEye) {
       onNavigateWithEye(to);
-    } else {
+    } else if (location.pathname !== to) {
       navigate(to);
     }
   };

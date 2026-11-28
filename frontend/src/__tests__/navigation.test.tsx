@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { Sidebar, CORE_MODULE_ITEMS, GOVERNANCE_ITEMS } from "../components/Sidebar";
@@ -81,5 +83,14 @@ describe("Genjutsu Navigation Shell", () => {
     );
     expect(html).toContain("Open Genjutsu Radial Navigation");
     expect(html).toContain('aria-expanded="false"');
+  });
+
+  it("restricts GenjutsuEyeLoader to initial startup without blocking route transitions", () => {
+    const appSource = readFileSync(resolve(__dirname, "../App.tsx"), "utf8");
+    expect(appSource).toContain("!hasCalibrated");
+    expect(appSource).toContain("isInitialLaunch={true}");
+    expect(appSource).not.toContain("pendingNavTarget");
+    expect(appSource).not.toContain("isInitialLaunch={false}");
+    expect(appSource).toContain('<MotionConfig reducedMotion="user">');
   });
 });
