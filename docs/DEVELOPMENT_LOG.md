@@ -16,3 +16,24 @@
 - **Commit Hash:** *(pending Milestone 1 commit)*
 - **Push Status:** Not pushed (`git remote -v` shows no remote configured on this local repository; local commits preserved per policy)
 - **Remaining Blockers:** No GitHub remote configured (`origin` unset).
+
+## Milestone 2: Audio Detection Backend Tested & Repaired
+- **Commit Hash:** `0a15790`
+- **Modules Changed:** `backend/detectors/audio/preprocess.py`, `backend/detectors/fusion.py`, `backend/detectors/model_registry.py`, `backend/detectors/runtime.py`, `backend/tests/test_audio_backend.py`
+- **Summary:** Fixed non-16kHz audio crash in Wav2Vec2/Whisper, added PyAV/FFmpeg multi-format audio decoding (`.wav/.mp3/.m4a/.flac`), added HF cache discovery across `~/.cache/huggingface/hub` + UI card metadata, added per-window latency & segment reporting.
+- **Tests Executed:** `python -m pytest -v` (23 passed, 0 failed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 3: Video Detection Backend Tested & Repaired
+- **Commit Hash:** `f81a0ef`
+- **Modules Changed:** `backend/detectors/video/preprocess.py`, `backend/detectors/runtime.py`, `backend/pipeline.py`, `backend/state.py`, `backend/tests/test_video_backend.py`, `backend/tests/test_audio_backend.py`
+- **Summary:** Fixed `AnalysisPipeline.analyse_file` `build_state` TypeError, moved temp `job_dir` inside `try...finally` to prevent validation-failure temp leaks, added cached Haar cascades + multi-face evaluation + blank-frame `unable_to_determine` gating + frame/face segment telemetry.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest -v` (26 passed, 0 failed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 4: On-Screen Detection Backend Tested, Repaired & Audited
+- **Commit Hash:** *(committed below)*
+- **Modules Changed:** `backend/capture/monitor.py`, `backend/capture/session.py`, `backend/tests/test_capture_backend.py`, `docs/BACKEND_AUDIT.md`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Fixed BGR->RGB channel inversion in `MonitorController` & `_grab_window`, replaced crashing `speaker.recorder()` with `sc.get_microphone(..., include_loopback=True)`, added GDI handle cleanup in `try...finally`, headless BitBlt honesty, and complete `docs/BACKEND_AUDIT.md`.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest -v` (29 passed, 0 failed)
+- **Push Status:** Not pushed (no remote configured)

@@ -8,6 +8,13 @@ from typing import Any, Callable
 import numpy as np
 
 
+def _open_mss():
+    import mss
+
+    factory = getattr(mss, "MSS", None) or mss.mss
+    return factory()
+
+
 class MonitorController:
     """Authorised screen + loopback capture with bounded in-memory buffers."""
 
@@ -40,9 +47,7 @@ class MonitorController:
         monitors = []
         windows = []
         try:
-            import mss
-
-            with mss.mss() as sct:
+            with _open_mss() as sct:
                 for i, mon in enumerate(sct.monitors):
                     monitors.append(
                         {
@@ -102,9 +107,15 @@ class MonitorController:
         audio_ok = False
         audio_detail = "WASAPI loopback via the soundcard package."
         try:
-            import soundcard as sc  # noqa: F401
+            import soundcard as sc
 
-            audio_ok = True
+            sp = sc.default_speaker()
+            if sp is not None:
+                _ = sc.get_microphone(sp.id, include_loopback=True)
+                audio_ok = True
+                audio_detail = f"WASAPI loopback ready ({sp.name})."
+            else:
+                audio_detail = "No default audio playback device found."
         except Exception as exc:  # noqa: BLE001
             audio_detail = f"System audio loopback unavailable: {exc}"
         return {
@@ -116,6 +127,7 @@ class MonitorController:
                 "Prototype capture uses MSS (GDI/BitBlt), not Windows Graphics Capture.",
                 "Screen capture sees composited desktop pixels, not the original media bitstream.",
                 "Overlays, subtitles, and unrelated windows can enter the sampled frames.",
+                "Browser process capture cannot isolate an individual browser tab reliably without extension/OS support.",
                 "Protected content is not bypassed.",
             ],
         }
@@ -169,8 +181,7 @@ class MonitorController:
 
     def _video_loop(self) -> None:
         try:
-            import mss
-            from PIL import Image
+            import mss  # noqa: F401
         except Exception as exc:  # noqa: BLE001
             self.last_error = f"Screen capture backend missing: {exc}"
             self.status = "degraded"
@@ -183,7 +194,7 @@ class MonitorController:
             hwnd = int(self.source["id"].split(":")[1])
         interval = max(0.2, self.frame_interval_ms / 1000.0)
         try:
-            with mss.mss() as sct:
+            with _open_mss() as sct:
                 while not self._stop.is_set():
                     started = time.time()
                     try:
@@ -191,15 +202,22 @@ class MonitorController:
                             raw = _grab_window(hwnd)
                         else:
                             mon = sct.monitors[monitor_index]
-                            raw = sct.grab(mon)
-                            raw = np.array(raw)[:, :, :3][:, :, ::-1].copy()
-                        if raw is not None:
+                            shot = sct.grab(mon)
+                            # Keep standard OpenCV BGR channel order (BGRA -> BGR)
+                            raw = np.asarray(shot)[:, :, :3].astype(np.uint8, copy=True)
+                        if raw is not None and raw.size > 0:
                             self.frames_captured += 1
                             self._frame_buf.append((started, raw))
                             if self.on_frame:
                                 self.on_frame(raw, started)
                     except Exception as exc:  # noqa: BLE001
-                        self.last_error = f"Capture frame failed: {exc}"
+                        msg = str(exc)
+                        if "BitBlt" in msg:
+                            self.last_error = (
+                                "Screen BitBlt unavailable in locked or non-interactive Windows session."
+                            )
+                        else:
+                            self.last_error = f"Capture frame failed: {msg}"
                         self.status = "degraded"
                     elapsed = time.time() - started
                     self._stop.wait(max(0.05, interval - elapsed))
@@ -213,13 +231,18 @@ class MonitorController:
         except Exception as exc:  # noqa: BLE001
             self.last_error = f"Loopback capture unavailable: {exc}"
             return
-        speaker = sc.default_speaker()
-        if speaker is None:
-            self.last_error = "No default speaker for WASAPI loopback."
+        try:
+            speaker = sc.default_speaker()
+            if speaker is None:
+                self.last_error = "No default speaker for WASAPI loopback."
+                return
+            mic = sc.get_microphone(speaker.id, include_loopback=True)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"WASAPI loopback device initialization failed: {exc}"
             return
         frames = int(self.audio_chunk_seconds * self.sample_rate)
         try:
-            with speaker.recorder(samplerate=self.sample_rate, channels=1) as rec:
+            with mic.recorder(samplerate=self.sample_rate, channels=1) as rec:
                 while not self._stop.is_set():
                     data = rec.record(numframes=frames)
                     ts = time.time()
@@ -233,52 +256,67 @@ class MonitorController:
 
 
 def _grab_window(hwnd: int) -> np.ndarray | None:
-    """Best-effort window pixels via PrintWindow/BitBlt. Not Graphics Capture."""
+    """Best-effort window pixels in BGR order via PrintWindow/BitBlt. Not Graphics Capture."""
     import ctypes
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
     gdi32 = ctypes.windll.gdi32
+    if user32.IsIconic(hwnd):
+        return None
     rect = wintypes.RECT()
-    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+        return None
     width = rect.right - rect.left
     height = rect.bottom - rect.top
     if width <= 0 or height <= 0:
         return None
     hwnd_dc = user32.GetWindowDC(hwnd)
-    src_dc = gdi32.CreateCompatibleDC(hwnd_dc)
-    bmp = gdi32.CreateCompatibleBitmap(hwnd_dc, width, height)
-    gdi32.SelectObject(src_dc, bmp)
-    PW_RENDERFULLCONTENT = 2
-    user32.PrintWindow(hwnd, src_dc, PW_RENDERFULLCONTENT)
-    class BITMAPINFOHEADER(ctypes.Structure):
-        _fields_ = [
-            ("biSize", wintypes.DWORD),
-            ("biWidth", ctypes.c_long),
-            ("biHeight", ctypes.c_long),
-            ("biPlanes", wintypes.WORD),
-            ("biBitCount", wintypes.WORD),
-            ("biCompression", wintypes.DWORD),
-            ("biSizeImage", wintypes.DWORD),
-            ("biXPelsPerMeter", ctypes.c_long),
-            ("biYPelsPerMeter", ctypes.c_long),
-            ("biClrUsed", wintypes.DWORD),
-            ("biClrImportant", wintypes.DWORD),
-        ]
+    if not hwnd_dc:
+        return None
+    src_dc = None
+    bmp = None
+    try:
+        src_dc = gdi32.CreateCompatibleDC(hwnd_dc)
+        bmp = gdi32.CreateCompatibleBitmap(hwnd_dc, width, height)
+        if not src_dc or not bmp:
+            return None
+        gdi32.SelectObject(src_dc, bmp)
+        PW_RENDERFULLCONTENT = 2
+        user32.PrintWindow(hwnd, src_dc, PW_RENDERFULLCONTENT)
 
-    class BITMAPINFO(ctypes.Structure):
-        _fields_ = [("bmiHeader", BITMAPINFOHEADER)]
+        class BITMAPINFOHEADER(ctypes.Structure):
+            _fields_ = [
+                ("biSize", wintypes.DWORD),
+                ("biWidth", ctypes.c_long),
+                ("biHeight", ctypes.c_long),
+                ("biPlanes", wintypes.WORD),
+                ("biBitCount", wintypes.WORD),
+                ("biCompression", wintypes.DWORD),
+                ("biSizeImage", wintypes.DWORD),
+                ("biXPelsPerMeter", ctypes.c_long),
+                ("biYPelsPerMeter", ctypes.c_long),
+                ("biClrUsed", wintypes.DWORD),
+                ("biClrImportant", wintypes.DWORD),
+            ]
 
-    bmi = BITMAPINFO()
-    bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
-    bmi.bmiHeader.biWidth = width
-    bmi.bmiHeader.biHeight = -height
-    bmi.bmiHeader.biPlanes = 1
-    bmi.bmiHeader.biBitCount = 32
-    buf = ctypes.create_string_buffer(width * height * 4)
-    gdi32.GetDIBits(src_dc, bmp, 0, height, buf, ctypes.byref(bmi), 0)
-    gdi32.DeleteObject(bmp)
-    gdi32.DeleteDC(src_dc)
-    user32.ReleaseDC(hwnd, hwnd_dc)
-    arr = np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 4))
-    return arr[:, :, :3][:, :, ::-1].copy()
+        class BITMAPINFO(ctypes.Structure):
+            _fields_ = [("bmiHeader", BITMAPINFOHEADER)]
+
+        bmi = BITMAPINFO()
+        bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+        bmi.bmiHeader.biWidth = width
+        bmi.bmiHeader.biHeight = -height
+        bmi.bmiHeader.biPlanes = 1
+        bmi.bmiHeader.biBitCount = 32
+        buf = ctypes.create_string_buffer(width * height * 4)
+        gdi32.GetDIBits(src_dc, bmp, 0, height, buf, ctypes.byref(bmi), 0)
+        arr = np.frombuffer(buf, dtype=np.uint8).reshape((height, width, 4))
+        # Keep BGR channel order consistent with OpenCV & video preprocessor
+        return arr[:, :, :3].copy()
+    finally:
+        if bmp:
+            gdi32.DeleteObject(bmp)
+        if src_dc:
+            gdi32.DeleteDC(src_dc)
+        user32.ReleaseDC(hwnd, hwnd_dc)

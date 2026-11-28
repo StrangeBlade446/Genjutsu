@@ -7,7 +7,7 @@ from typing import Callable
 
 import numpy as np
 
-from backend.detectors.audio.preprocess import is_silence, resample_linear, window_audio
+from backend.detectors.audio.preprocess import is_silence, window_audio
 from backend.detectors.fusion import fuse_authenticity
 from backend.financial_risk.engine import analyse_transcript
 from backend.state import AppState
