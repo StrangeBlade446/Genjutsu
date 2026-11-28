@@ -60,8 +60,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 8: Genjutsu Cadence (Module C) Implemented & Integrated
-- **Commit Hash:** *(committed on Milestone 8 commit; parent `b9337f6`)*
+- **Commit Hash:** `85a61b4`
 - **Modules Changed:** `backend/cadence/__init__.py`, `backend/cadence/features.py`, `backend/cadence/model.py`, `backend/api/cadence_routes.py`, `backend/app.py`, `backend/tests/test_cadence.py`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Implemented non-content keystroke/mouse kinematics extraction (dwell/flight/rollover, L-vs-R Shift/Ctrl/Alt, top-row-vs-numpad, Backspace/Delete, pointer velocity/accel/curvature/drag) with strict plaintext rejection, consented Vault-encrypted behavioral baseline enrollment, statistical robust-z anomaly scoring with sufficiency gating and zero auto-lockout, and `/api/cadence/{profile,enroll,verify,DELETE profile}` API routes.
 - **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_cadence.py` (3 passed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 9: Genjutsu Sentinel (Module E) Implemented & Integrated
+- **Commit Hash:** *(committed on Milestone 9 commit; parent `85a61b4`)*
+- **Modules Changed:** `backend/sentinel/__init__.py`, `backend/sentinel/logons.py`, `backend/sentinel/endpoint.py`, `backend/api/sentinel_routes.py`, `backend/app.py`, `backend/tests/test_sentinel.py`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Implemented read-only Windows Security Event Log XML parser & collector (`wevtutil qe Security` for Event IDs `4624/4625/4778/4779/1102` + Sysmon check + graceful privilege-denied degradation), `psutil` process tree & remote-tool visibility, active network socket inspection, `winreg` Run/Startup persistence snapshot, and `/api/sentinel/{summary,logons,processes,network,persistence}` routes.
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_sentinel.py` (4 passed)
 - **Push Status:** Not pushed (no remote configured)
