@@ -1,14 +1,15 @@
 import time
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 from backend.alerts.cooldowns import AlertGate, AlertRecord
 from backend.detectors.audio.preprocess import is_silence, pad_or_trim, resample_linear, window_audio
 from backend.detectors.fusion import DetectorResult, fuse_authenticity
 from backend.detectors.video.preprocess import temporal_anomaly_score
 from backend.privacy.retention import RetentionManager
 from backend.uploads.validation import MediaValidationError, validate_upload
-import numpy as np
-import pytest
 
 
 def test_fusion_unavailable_is_not_authentic():

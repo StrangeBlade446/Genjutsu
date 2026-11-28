@@ -81,8 +81,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 11: Unified 10-Page Genjutsu V2 Frontend & Electron Launcher
-- **Commit Hash:** *(committed on Milestone 11 commit; parent `7f489da`)*
+- **Commit Hash:** `7a0c85d`
 - **Modules Changed:** `frontend/src/styles/genjutsu-modules.css`, `frontend/src/components/{ModuleHeader,Sidebar,CircularNav}.tsx`, `frontend/src/hooks/useTrustwireWS.ts`, `frontend/src/services/{api,websocket}.ts`, `frontend/src/pages/{DashboardPage,VisionPage,EchoPage,CadencePage,SensePage,SentinelPage,ShieldPage,VaultPage,ScopePage,SettingsPage}.tsx`, `frontend/src/{App,main}.tsx`, `frontend/src/__tests__/api.test.ts`, `frontend/electron/main.cjs`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Built cohesive 10-page Porcelain Light / Obsidian Dark application behind untouched circular sidebar & radial nav (`/dashboard`, `/vision`, `/echo`, `/cadence`, `/sense`, `/sentinel`, `/shield`, `/vault`, `/scope`, `/settings` plus legacy route aliases); preserved 100% SHA-256 baseline on landing page, canvases, and `globals.css`; upgraded Electron `main.cjs` to spawn/monitor FastAPI cleanly.
-- **Tests Executed:** `npm run test` (10 passed) + `npx tsc --noEmit` (0 errors) + `npm run build` (built in 9.81s)
+- **Tests Executed:** `npm run test` (10 passed) + `npx tsc --noEmit` (0 errors) + `npm run build` (built cleanly)
 - **Push Status:** Not pushed (no remote configured)
+
+## Milestone 12: End-to-End Integration, EventStore Durability Fix & Documentation
+- **Commit Hash:** *(final milestone commit; parent `7a0c85d`)*
+- **Modules Changed:** `backend/app.py`, `backend/storage/db.py`, `backend/tests/test_e2e_workflows.py`, `backend/financial_risk/`, `backend/tests/test_fusion_retention_validation.py`, `README.md`, `docs/{ARCHITECTURE,IMPLEMENTATION_PLAN,FEATURE_STATUS,CADENCE,SENTINEL,MONITORING_POLICY,PRIVACY_SECURITY,DESIGN_SYSTEM,TEST_REPORT,SETUP,USER_GUIDE,DEVELOPMENT_LOG}.md`
+- **Summary:** Fixed E2E-discovered `EventStore` table loss when `/api/vault/purge` cleared `tmp/` (`EventStore` moved to `settings.vault_path()` with connection cleanup and schema re-check); added complete 12-workflow E2E integration suite; completed all 14 project documentation files.
+- **Tests Executed:** `python -m ruff check backend` (0 errors) + `python -m pytest -v` (48 passed in 45.16s) + `vitest run` (10 passed in 1.07s) + `npx tsc --noEmit` (0 errors) + `vite build` (built in 9.01s) + `node -c electron/main.cjs` (0 errors) + Landing SHA-256 baseline (15/15 match)
+- **Push Status:** Not pushed (`git remote -v` empty; local branch preserved cleanly per policy)

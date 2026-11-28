@@ -21,31 +21,38 @@ class EventStore:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _ensure_schema(self, conn: sqlite3.Connection) -> None:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts REAL NOT NULL,
+                kind TEXT NOT NULL,
+                severity TEXT,
+                category TEXT,
+                title TEXT,
+                message TEXT,
+                extra TEXT
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS kv (
+                key TEXT PRIMARY KEY,
+                value TEXT
+            )
+            """
+        )
+
     def _init(self) -> None:
-        with self._lock, self._connect() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS events (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    ts REAL NOT NULL,
-                    kind TEXT NOT NULL,
-                    severity TEXT,
-                    category TEXT,
-                    title TEXT,
-                    message TEXT,
-                    extra TEXT
-                )
-                """
-            )
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS kv (
-                    key TEXT PRIMARY KEY,
-                    value TEXT
-                )
-                """
-            )
-            conn.commit()
+        with self._lock:
+            conn = self._connect()
+            try:
+                self._ensure_schema(conn)
+                conn.commit()
+            finally:
+                conn.close()
 
     def add_event(
         self,
@@ -85,9 +92,14 @@ class EventStore:
         return out
 
     def clear_events(self) -> None:
-        with self._lock, self._connect() as conn:
-            conn.execute("DELETE FROM events")
-            conn.commit()
+        with self._lock:
+            conn = self._connect()
+            try:
+                self._ensure_schema(conn)
+                conn.execute("DELETE FROM events")
+                conn.commit()
+            finally:
+                conn.close()
 
     def set_kv(self, key: str, value: str) -> None:
         with self._lock, self._connect() as conn:
