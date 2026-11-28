@@ -31,6 +31,12 @@ import {
   triggerEmergencyStop,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import {
+  resolveBehavioralPosture,
+  resolveDevicePosture,
+  resolveMediaPosture,
+  toneClasses,
+} from "../utils/securityReadiness";
 
 interface DashboardPageProps {
   status: SystemStatus | null;
@@ -40,40 +46,27 @@ interface DashboardPageProps {
   onRefresh: () => void;
 }
 
-const DOMAIN_ROWS = [
+const DOMAIN_CONFIGS = [
   {
     key: "mediaManipulationRisk",
     label: "Media Manipulation Posture",
     engine: "Vision & Echo",
     route: "/vision",
-    pctFn: (d: any) => Math.round((d?.score || 0) * 100),
-    textFn: (d: any) => `${Math.round((d?.score || 0) * 100)}% risk`,
-    statusFn: (d: any) => d?.status || "idle",
+    resolve: (d: any, status: SystemStatus | null) => resolveMediaPosture(d, status),
   },
   {
     key: "behavioralConsistency",
     label: "Operator Cadence Consistency",
     engine: "Genjutsu Cadence",
     route: "/cadence",
-    pctFn: (d: any) =>
-      typeof d?.consistency_score === "number" ? Math.round(d.consistency_score * 100) : 0,
-    textFn: (d: any) =>
-      typeof d?.consistency_score === "number"
-        ? `${Math.round(d.consistency_score * 100)}% match`
-        : "Unenrolled",
-    statusFn: (d: any) => d?.status || "not_enrolled",
+    resolve: (d: any) => resolveBehavioralPosture(d),
   },
   {
     key: "deviceRisk",
     label: "Windows Host & Logon Posture",
     engine: "Genjutsu Sentinel",
     route: "/sentinel",
-    pctFn: (d: any) => Math.round((d?.score || 0) * 100),
-    textFn: (d: any) => `${Math.round((d?.score || 0) * 100)}% risk`,
-    statusFn: (d: any) =>
-      d?.logons_available
-        ? `${d?.failed_count || 0} failed / ${d?.rdp_or_reconnect_count || 0} remote`
-        : d?.status || "standby",
+    resolve: (d: any) => resolveDevicePosture(d),
   },
 ];
 
@@ -342,9 +335,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </div>
 
             <div className="space-y-3">
-              {DOMAIN_ROWS.map((row) => {
-                const d = domains[row.key] || {};
-                const pct = row.pctFn(d);
+              {DOMAIN_CONFIGS.map((row) => {
+                const d = domains[row.key];
+                const assessment = row.resolve(d, status);
+                const barWidth = assessment.percentage !== null ? Math.max(4, Math.min(100, assessment.percentage)) : 0;
                 return (
                   <button
                     key={row.key}
@@ -352,30 +346,42 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     onClick={() => navigate(row.route)}
                     className="w-full gj-card-muted p-3.5 text-left hover:border-[var(--gj-border-strong)] transition-colors cursor-pointer space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold text-[var(--gj-text)]">{row.label}</div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-[var(--gj-text)]">{row.label}</span>
+                          <span className={`gj-pill ${toneClasses(assessment.tone)}`}>
+                            {assessment.badgeLabel}
+                          </span>
+                        </div>
                         <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">
-                          {row.engine} • {row.statusFn(d)}
+                          {row.engine} • {assessment.detailText}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums text-[var(--gj-text)]">
-                        <span>{row.textFn(d)}</span>
+                      <div className="flex items-center gap-2 font-mono text-xs font-bold tabular-nums text-[var(--gj-text)] shrink-0">
+                        <span>{assessment.valueLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5 text-[var(--gj-text-muted)]" aria-hidden="true" />
                       </div>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden">
                       <div
-                        style={{ width: `${Math.max(3, Math.min(100, pct))}%` }}
+                        style={{ width: `${barWidth}%` }}
                         className={`h-full rounded-full transition-all ${
-                          row.key === "behavioralConsistency"
+                          assessment.tone === "safe"
                             ? "bg-[var(--gj-emerald)]"
-                            : pct >= 55
+                            : assessment.tone === "danger"
                             ? "bg-[var(--gj-crimson-solid)]"
+                            : assessment.tone === "warning"
+                            ? "bg-[var(--gj-amber)]"
                             : "bg-[var(--gj-text-secondary)]"
                         }`}
                       />
                     </div>
+                    {assessment.nextAction && (
+                      <div className="text-[11px] text-[var(--gj-text-muted)]">
+                        Next: {assessment.nextAction}
+                      </div>
+                    )}
                   </button>
                 );
               })}

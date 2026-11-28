@@ -23,6 +23,7 @@ import {
   triggerEmergencyStop,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { resolveLiveChannelState, toneClasses } from "../utils/securityReadiness";
 
 interface VisionPageProps {
   status?: SystemStatus | null;
@@ -272,9 +273,14 @@ export const VisionPage: React.FC<VisionPageProps> = ({
               <Monitor className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
               Live Scoped Screen Capture
             </h2>
-            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
-              {status?.live_status?.video || "idle"}
-            </span>
+            {(() => {
+              const liveVideo = resolveLiveChannelState(status?.live_status?.video, status);
+              return (
+                <span className={`gj-pill ${toneClasses(liveVideo.tone)}`}>
+                  {liveVideo.label}
+                </span>
+              );
+            })()}
           </div>
 
           <div className="space-y-3">

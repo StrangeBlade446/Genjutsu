@@ -24,6 +24,7 @@ import {
   triggerEmergencyStop,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { resolveLiveChannelState, toneClasses } from "../utils/securityReadiness";
 
 interface EchoPageProps {
   status?: SystemStatus | null;
@@ -227,9 +228,14 @@ export const EchoPage: React.FC<EchoPageProps> = ({
               <PhoneCall className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
               Live On-Screen Audio Calls
             </h2>
-            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
-              {status?.live_status?.audio || "idle"}
-            </span>
+            {(() => {
+              const liveAudio = resolveLiveChannelState(status?.live_status?.audio, status);
+              return (
+                <span className={`gj-pill ${toneClasses(liveAudio.tone)}`}>
+                  {liveAudio.label}
+                </span>
+              );
+            })()}
           </div>
 
           <div className="space-y-3">

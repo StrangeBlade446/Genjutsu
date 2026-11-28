@@ -6,6 +6,12 @@ import {
   sendIncidentFeedback,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import {
+  resolveBehavioralPosture,
+  resolveDevicePosture,
+  resolveMediaPosture,
+  toneClasses,
+} from "../utils/securityReadiness";
 
 export const ShieldPage: React.FC = () => {
   const [incidents, setIncidents] = useState<any[]>([]);
@@ -62,20 +68,23 @@ export const ShieldPage: React.FC = () => {
       {/* Three Independent Domain Posture Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { k: "mediaManipulationRisk", title: "Media Manipulation (Vision / Echo)", val: domains.mediaManipulationRisk?.score, status: domains.mediaManipulationRisk?.status },
-          { k: "behavioralConsistency", title: "Behavioral Consistency (Cadence)", val: domains.behavioralConsistency?.consistency_score, status: domains.behavioralConsistency?.status },
-          { k: "deviceRisk", title: "Device & Logon Risk (Sentinel)", val: domains.deviceRisk?.score, status: domains.deviceRisk?.status },
-        ].map((card) => (
-          <div key={card.k} className="gj-card p-4 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">{card.title}</div>
-              <div className="text-xl font-black tabular-nums mt-0.5 text-[var(--gj-text)]">
-                {typeof card.val === "number" ? `${Math.round(card.val * 100)}%` : "N/A"}
-              </div>
+          { k: "mediaManipulationRisk", title: "Media Manipulation (Vision / Echo)", assessment: resolveMediaPosture(domains.mediaManipulationRisk, null) },
+          { k: "behavioralConsistency", title: "Behavioral Consistency (Cadence)", assessment: resolveBehavioralPosture(domains.behavioralConsistency) },
+          { k: "deviceRisk", title: "Device & Logon Risk (Sentinel)", assessment: resolveDevicePosture(domains.deviceRisk) },
+        ].map(({ k, title, assessment }) => (
+          <div key={k} className="gj-card p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">{title}</div>
+              <span className={`gj-pill ${toneClasses(assessment.tone)}`}>
+                {assessment.badgeLabel}
+              </span>
             </div>
-            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
-              {card.status || "idle"}
-            </span>
+            <div className="text-xl font-black tabular-nums text-[var(--gj-text)]">
+              {assessment.valueLabel}
+            </div>
+            <div className="text-[11px] text-[var(--gj-text-muted)] leading-snug">
+              {assessment.detailText}
+            </div>
           </div>
         ))}
       </div>
