@@ -3,12 +3,12 @@ from __future__ import annotations
 import json
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from backend.capture.session import MonitorSession, _live_payload
 from backend.pipeline import run_analysis
@@ -145,7 +145,7 @@ def monitor(body: MonitorRequest) -> dict[str, Any]:
 
 
 @app.post("/api/analyse")
-async def analyse(file: UploadFile = File(...)) -> dict[str, Any]:
+async def analyse(file: Annotated[UploadFile, File()]) -> dict[str, Any]:
     state = get_state()
     suffix = Path(file.filename or "upload.bin").suffix
     tmp = state.retention.job_dir("incoming") / f"upload{suffix}"

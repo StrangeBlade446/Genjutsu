@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from backend.alerts.cooldowns import AlertGate, AlertRecord
 from backend.api.cadence_routes import build_cadence_router
 from backend.api.core_vault_routes import build_core_vault_router
+from backend.api.sense_shield_routes import build_sense_shield_router
 from backend.api.sentinel_routes import build_sentinel_router
 from backend.capture.monitor import MonitorController
 from backend.config import ROOT, Settings, load_settings
@@ -99,6 +100,8 @@ class Hub:
         self.clients: set[WebSocket] = set()
         self.monitor: MonitorController | None = None
         self.cadence = None
+        self.sense = None
+        self.shield = None
         self.last_cadence_result: dict[str, Any] | None = None
         self.last_sentinel_summary: dict[str, Any] | None = None
         self.active_source_id: str | None = None
@@ -644,6 +647,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(build_core_vault_router(hub))
     app.include_router(build_cadence_router(hub))
     app.include_router(build_sentinel_router(hub))
+    app.include_router(build_sense_shield_router(hub))
 
     frontend_dist = ROOT / "frontend" / "dist"
     if frontend_dist.exists():

@@ -67,8 +67,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 9: Genjutsu Sentinel (Module E) Implemented & Integrated
-- **Commit Hash:** *(committed on Milestone 9 commit; parent `85a61b4`)*
+- **Commit Hash:** `60bb36f`
 - **Modules Changed:** `backend/sentinel/__init__.py`, `backend/sentinel/logons.py`, `backend/sentinel/endpoint.py`, `backend/api/sentinel_routes.py`, `backend/app.py`, `backend/tests/test_sentinel.py`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Implemented read-only Windows Security Event Log XML parser & collector (`wevtutil qe Security` for Event IDs `4624/4625/4778/4779/1102` + Sysmon check + graceful privilege-denied degradation), `psutil` process tree & remote-tool visibility, active network socket inspection, `winreg` Run/Startup persistence snapshot, and `/api/sentinel/{summary,logons,processes,network,persistence}` routes.
 - **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_sentinel.py` (4 passed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 10: Genjutsu Sense (Module D) & Shield (Module F) Implemented
+- **Commit Hash:** *(committed on Milestone 10 commit; parent `60bb36f`)*
+- **Modules Changed:** `backend/sense/__init__.py`, `backend/sense/engine.py`, `backend/shield/__init__.py`, `backend/shield/correlator.py`, `backend/api/sense_shield_routes.py`, `backend/app.py`, `backend/tests/test_sense_shield.py`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Implemented Sense contextual scam detection (sensitivity levels, custom phrase rules, protective-advice suppression, honest OCR fallback, minimal retention summaries) and Shield 4-domain risk correlator (`mediaManipulationRisk`, `interactionRisk`, `behavioralConsistency`, `deviceRisk`) with cross-domain impersonation & Sentinel+Cadence rules, `analysis_only` alert suppression, source muting, reversible incident triage, and `/api/sense/*` + `/api/shield/*` endpoints.
+- **Tests Executed:** `python -m ruff check backend` (0 errors) + full `python -m pytest -v` suite
 - **Push Status:** Not pushed (no remote configured)
