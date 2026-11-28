@@ -39,8 +39,15 @@
 - **Push Status:** Not pushed (no remote configured)
 
 ## Milestone 5: Genjutsu Vault (Module G) Implemented & Verified
-- **Commit Hash:** *(created on Milestone 5 commit; see `git log` / Milestone 6 entry)*
+- **Commit Hash:** `43cd148`
 - **Modules Changed:** `backend/vault/__init__.py`, `backend/vault/crypto.py`, `backend/vault/store.py`, `backend/config.py`, `backend/tests/test_vault.py`, `docs/DEVELOPMENT_LOG.md`
 - **Summary:** Implemented Windows DPAPI (`CryptProtectData`/`CryptUnprotectData`) master-key protection with authenticated HMAC-SHA256 + CTR-SHA256 record encryption (`VaultCrypto`), SQLite WAL storage (`VaultStore`) covering profiles (monitoring OFF by default), source policies, consented encrypted Cadence enrollments, opt-in encrypted flagged evidence, Shield incidents, JSON/Markdown export, and hard deletion + `VACUUM`.
-- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_vault.py` (3 passed)
+- **Tests Executed:** `python -m ruff check` (0 errors) + `python -m pytest backend/tests/test_vault.py backend/tests/test_config_and_transcript.py` (5 passed)
+- **Push Status:** Not pushed (no remote configured)
+
+## Milestone 6: Genjutsu Core (Module H) & Source-Aware Permissions Implemented
+- **Commit Hash:** *(committed on Milestone 6 commit; parent `43cd148`)*
+- **Modules Changed:** `backend/core/__init__.py`, `backend/core/identity.py`, `backend/core/event_bus.py`, `backend/core/permissions.py`, `backend/core/supervisor.py`, `backend/tests/test_core_permissions.py`, `docs/LANDING_BASELINE.json`, `docs/DEVELOPMENT_LOG.md`
+- **Summary:** Implemented read-only Windows user/SID lookup (`get_active_windows_identity`), thread-safe `EventBus` with isolated subscriber error accounting, `ScopeManager` enforcing default-OFF monitoring + `protected_communication`/`analysis_only`/`ignored` source scopes + emergency stop + permission revocation + browser tab-isolation honesty notices, and `CoreOrchestrator` fault-isolated supervision across all 8 Genjutsu modules.
+- **Tests Executed:** `python -m ruff check backend/core backend/tests/test_core_permissions.py` (0 errors) + `python -m pytest backend/tests/test_core_permissions.py` (3 passed)
 - **Push Status:** Not pushed (no remote configured)
