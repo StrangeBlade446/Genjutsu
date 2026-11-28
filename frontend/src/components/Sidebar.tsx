@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   LayoutDashboard,
   Eye,
@@ -17,15 +17,21 @@ import {
   RefreshCw,
   Menu,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  OctagonAlert,
 } from "lucide-react";
 import { SystemStatus, updateSettings } from "../services/api";
 import { GenjutsuEyeLogo } from "./GenjutsuEyeLogo";
 
-interface SidebarProps {
+export interface SidebarProps {
   status: SystemStatus | null;
   isConnected: boolean;
   onRefresh: () => void;
   onNavigateWithEye?: (path: string) => void;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+  onEmergencyStop?: () => void;
 }
 
 interface NavItem {
@@ -35,37 +41,59 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { to: "/dashboard", label: "Observatory", sub: "7-Module Trust Overview", icon: LayoutDashboard },
+export const CORE_MODULE_ITEMS: NavItem[] = [
+  { to: "/dashboard", label: "Observatory", sub: "Trust Overview", icon: LayoutDashboard },
   { to: "/vision", label: "Genjutsu Vision", sub: "Screen & Video Integrity", icon: Eye },
   { to: "/echo", label: "Genjutsu Echo", sub: "On-Screen & Call Audio", icon: AudioWaveform },
   { to: "/cadence", label: "Genjutsu Cadence", sub: "Keystroke & Mouse Habit", icon: Keyboard },
   { to: "/sentinel", label: "Genjutsu Sentinel", sub: "Windows Logons & Host", icon: Laptop },
-  { to: "/shield", label: "Genjutsu Shield", sub: "3-Domain Correlated Risk", icon: ShieldCheck },
+  { to: "/shield", label: "Genjutsu Shield", sub: "Correlated Incidents", icon: ShieldCheck },
+];
+
+export const GOVERNANCE_ITEMS: NavItem[] = [
   { to: "/vault", label: "Local Vault", sub: "DPAPI Storage & Reports", icon: Lock },
   { to: "/scope", label: "Monitoring Scope", sub: "Per-App Audio & Video", icon: SlidersHorizontal },
   { to: "/settings", label: "Governance", sub: "Models, Theme & Privacy", icon: SettingsIcon },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({
+const SidebarInner: React.FC<SidebarProps> = ({
   status,
-  isConnected,
   onRefresh,
   onNavigateWithEye,
+  isPinned = true,
+  onTogglePin,
+  onEmergencyStop,
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const shouldReduceMotion = useReducedMotion();
 
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [hoveredUtil, setHoveredUtil] = useState<string | null>(null);
+  const [hoveredRoute, setHoveredRoute] = useState<string | null>(null);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
 
-  const showLabels = isExpanded || isMobileOpen;
+  const mobileTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement | null>(null);
 
-  const isMonitoring = status?.monitoring?.active || false;
-  const isMuted = status?.alerts_mute || false;
-  const isLowResource = status?.low_resource_mode || false;
+  const isMonitoring = Boolean(status?.monitoring?.active);
+  const isMuted = Boolean(status?.alerts_mute);
+  const isLowResource = Boolean(status?.low_resource_mode);
+
+  const showLabels = isPinned || isMobileOpen;
+
+  // Escape key dismissal & focus return for narrow-viewport drawer
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    drawerCloseRef.current?.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileOpen(false);
+        mobileTriggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileOpen]);
 
   const toggleMute = async () => {
     try {
@@ -87,6 +115,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleNavClick = (to: string) => {
     setIsMobileOpen(false);
+    setHoveredRoute(null);
     if (onNavigateWithEye) {
       onNavigateWithEye(to);
     } else {
@@ -94,132 +123,243 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }
   };
 
+  const renderNavButton = (item: NavItem) => {
+    const Icon = item.icon;
+    const isActive =
+      item.to === "/"
+        ? location.pathname === "/"
+        : location.pathname.startsWith(item.to);
+    const showTooltip = !showLabels && hoveredRoute === item.to;
+
+    return (
+      <div
+        key={item.to}
+        className="relative flex items-center"
+        onMouseEnter={() => setHoveredRoute(item.to)}
+        onMouseLeave={() => setHoveredRoute(null)}
+      >
+        <button
+          type="button"
+          onClick={() => handleNavClick(item.to)}
+          onFocus={() => setHoveredRoute(item.to)}
+          onBlur={() => setHoveredRoute(null)}
+          aria-current={isActive ? "page" : undefined}
+          aria-label={!showLabels ? `${item.label} — ${item.sub}` : undefined}
+          className={`relative flex items-center transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#FF4D5E] focus:outline-none cursor-pointer ${
+            showLabels
+              ? "w-full gap-3 px-2.5 py-2 rounded-2xl text-left"
+              : "w-11 h-11 rounded-full justify-center"
+          } ${
+            isActive
+              ? "bg-gradient-to-r from-[#C52B3A] to-[#7F131E] text-white shadow-lg shadow-[#C52B3A]/30 border border-[#FF4D5E]"
+              : "bg-[#1c0407]/85 text-[#AEB8C3] hover:text-white hover:bg-[#2e070c] border border-[#3a060c] hover:border-[#4a070d]"
+          }`}
+        >
+          <div
+            className={`${
+              showLabels
+                ? "w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-black/25"
+                : "flex items-center justify-center"
+            }`}
+          >
+            <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </div>
+
+          {showLabels && (
+            <div className="flex-1 min-w-0">
+              <div className="text-xs font-bold tracking-tight leading-snug break-words">
+                {item.label}
+              </div>
+              <div
+                className={`text-[10px] leading-tight truncate ${
+                  isActive ? "text-white/85" : "text-[#94A3B8]"
+                }`}
+              >
+                {item.sub}
+              </div>
+            </div>
+          )}
+
+          {isActive && (
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-white shrink-0"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+
+        {/* Accessible Tooltip in Collapsed State */}
+        {showTooltip && (
+          <div
+            role="tooltip"
+            className="pointer-events-none fixed left-[84px] z-50 whitespace-nowrap bg-[#1a0407] border border-[#4a070d] rounded-xl px-3 py-1.5 shadow-2xl"
+          >
+            <div className="text-xs font-bold text-white">{item.label}</div>
+            <div className="text-[10px] text-[#AEB8C3]">{item.sub}</div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
-      {/* Mobile Menu Trigger Button */}
+      {/* Narrow Viewport Hamburger Trigger */}
       <button
-        onClick={() => setIsMobileOpen(!isMobileOpen)}
-        className="md:hidden fixed top-3 left-3 z-50 p-2.5 rounded-full bg-[#1c0407]/95 backdrop-blur-md border border-[#4a070d] shadow-lg text-white hover:bg-[#2e070c] transition-all flex items-center justify-center focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none"
-        aria-label="Toggle navigation menu"
+        ref={mobileTriggerRef}
+        type="button"
+        onClick={() => setIsMobileOpen(true)}
+        aria-expanded={isMobileOpen}
+        aria-controls="genjutsu-sidebar-nav"
+        aria-label="Open navigation drawer"
+        className="md:hidden fixed top-3 left-3 z-40 p-2.5 rounded-full bg-[#1c0407]/95 backdrop-blur-md border border-[#4a070d] shadow-lg text-white hover:bg-[#2e070c] transition-colors flex items-center justify-center cursor-pointer"
       >
-        {isMobileOpen ? <X className="w-4 h-4 text-[#FF4D5E]" /> : <Menu className="w-4 h-4 text-white" />}
+        <Menu className="w-4 h-4" aria-hidden="true" />
       </button>
 
-      {/* Mobile Backdrop */}
+      {/* Dismissible Mobile/Tablet Backdrop */}
       {isMobileOpen && (
         <div
-          onClick={() => setIsMobileOpen(false)}
-          className="md:hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-40 transition-opacity"
+          onClick={() => {
+            setIsMobileOpen(false);
+            mobileTriggerRef.current?.focus();
+          }}
+          className="md:hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-40"
+          aria-hidden="true"
         />
       )}
 
-      {/* CIRCULAR DOCK SIDEBAR — EXPANDS ON HOVER TO REVEAL FEATURE NAMES */}
+      {/* Primary Sidebar / Mobile Drawer */}
       <motion.aside
-        onMouseEnter={() => setIsExpanded(true)}
-        onMouseLeave={() => {
-          setIsExpanded(false);
-          setHoveredIndex(null);
-          setHoveredUtil(null);
-        }}
+        id="genjutsu-sidebar-nav"
+        role={isMobileOpen ? "dialog" : undefined}
+        aria-modal={isMobileOpen ? true : undefined}
+        aria-label="Primary application navigation"
         initial={false}
         animate={{ width: showLabels ? 256 : 80 }}
-        transition={{ type: "spring", stiffness: 360, damping: 32 }}
-        className={`fixed top-0 left-0 bottom-0 bg-[#120204]/95 backdrop-blur-2xl border-r border-[#3a060c]/80 flex flex-col justify-between py-5 z-40 select-none shadow-2xl md:translate-x-0 overflow-hidden ${
+        transition={
+          shouldReduceMotion
+            ? { duration: 0.01 }
+            : { type: "spring", stiffness: 360, damping: 32 }
+        }
+        className={`fixed top-0 left-0 bottom-0 bg-[#120204]/95 backdrop-blur-2xl border-r border-[#3a060c] flex flex-col justify-between py-4 z-50 md:z-40 select-none shadow-2xl md:translate-x-0 overflow-hidden ${
           isMobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Top: Eye Brand Circle + Title when expanded */}
-        <div className={`relative group flex items-center ${showLabels ? "px-4 gap-3" : "justify-center"}`}>
-          <motion.button
-            onClick={() => handleNavClick("/")}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.92 }}
-            transition={{ type: "spring", stiffness: 400, damping: 20 }}
-            className="w-12 h-12 shrink-0 rounded-full bg-gradient-to-br from-[#4a070d] to-[#120204] flex items-center justify-center shadow-lg shadow-[#C52B3A]/20 border border-[#C52B3A]/40 text-white focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none cursor-pointer"
-            aria-label="Genjutsu Home"
-          >
-            <GenjutsuEyeLogo size={34} isRotating={true} rotationSpeed="normal" />
-          </motion.button>
+        {/* Top Brand + Collapse/Pin Control */}
+        <div
+          className={`flex items-center justify-between gap-2 pb-3 border-b border-[#2d050a] ${
+            showLabels ? "px-3.5" : "flex-col px-2"
+          }`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => handleNavClick("/")}
+              className="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-[#4a070d] to-[#120204] flex items-center justify-center shadow-lg border border-[#C52B3A]/45 text-white cursor-pointer hover:border-[#FF4D5E] transition-colors"
+              aria-label="Genjutsu Landing Portal"
+            >
+              <GenjutsuEyeLogo size={32} isRotating={!shouldReduceMotion} rotationSpeed="normal" />
+            </button>
 
-          {showLabels && (
-            <div className="min-w-0 flex flex-col">
-              <span className="text-sm font-extrabold tracking-wider text-white truncate">GENJUTSU</span>
-              <span className="text-[10px] font-mono text-[#FF4D5E] tracking-widest truncate">HUMAN TRUST FIREWALL</span>
-            </div>
+            {showLabels && (
+              <div className="min-w-0 flex flex-col">
+                <span className="text-sm font-black tracking-wider text-white truncate">
+                  GENJUTSU
+                </span>
+                <span className="text-[10px] font-mono text-[#FF4D5E] tracking-widest truncate">
+                  TRUST FIREWALL
+                </span>
+              </div>
+            )}
+          </div>
+
+          {isMobileOpen ? (
+            <button
+              ref={drawerCloseRef}
+              type="button"
+              onClick={() => {
+                setIsMobileOpen(false);
+                mobileTriggerRef.current?.focus();
+              }}
+              aria-label="Close navigation drawer"
+              className="md:hidden p-2 rounded-xl bg-[#1c0407] text-[#AEB8C3] hover:text-white border border-[#3a060c] cursor-pointer"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          ) : (
+            onTogglePin && (
+              <button
+                type="button"
+                onClick={onTogglePin}
+                aria-expanded={isPinned}
+                aria-label={isPinned ? "Collapse sidebar" : "Expand sidebar"}
+                title={isPinned ? "Collapse sidebar" : "Expand sidebar"}
+                className="hidden md:inline-flex p-1.5 rounded-lg bg-[#1c0407] text-[#AEB8C3] hover:text-white border border-[#3a060c] hover:border-[#4a070d] cursor-pointer transition-colors"
+              >
+                {isPinned ? (
+                  <PanelLeftClose className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <PanelLeftOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )
           )}
         </div>
 
-        {/* Center: Navigation Items */}
+        {/* Center Grouped Navigation */}
         <nav
-          className={`flex flex-col gap-1.5 my-auto overflow-y-auto gj-scroll-thin py-2 ${
+          className={`flex-1 flex flex-col gap-3 overflow-y-auto gj-scroll-thin py-3 ${
             showLabels ? "px-3 items-stretch" : "px-2 items-center"
           }`}
-          aria-label="Feature Circles Navigation"
+          aria-label="Security Modules Navigation"
         >
-          {NAV_ITEMS.map((item, idx) => {
-            const Icon = item.icon;
-            const isActive =
-              item.to === "/"
-                ? location.pathname === "/"
-                : location.pathname.startsWith(item.to);
-            const isHovered = hoveredIndex === idx;
-
-            return (
-              <div
-                key={item.to}
-                className="relative flex items-center"
-                onMouseEnter={() => setHoveredIndex(idx)}
-                onMouseLeave={() => setHoveredIndex(null)}
-              >
-                <motion.button
-                  onClick={() => handleNavClick(item.to)}
-                  whileHover={{ scale: showLabels ? 1.02 : 1.15 }}
-                  whileTap={{ scale: 0.95 }}
-                  transition={{ type: "spring", stiffness: 450, damping: 24 }}
-                  className={`relative flex items-center transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#C52B3A] focus:outline-none cursor-pointer ${
-                    showLabels
-                      ? "w-full gap-3 px-2.5 py-2 rounded-2xl text-left"
-                      : "w-11 h-11 rounded-full justify-center"
-                  } ${
-                    isActive
-                      ? "bg-gradient-to-r from-[#C52B3A] to-[#7F131E] text-white shadow-lg shadow-[#C52B3A]/35 border border-[#FF4D5E]"
-                      : isHovered
-                      ? "bg-[#2e070c] text-white border border-[#FF4D5E]/60"
-                      : "bg-[#1c0407]/80 text-[#AEB8C3] hover:text-white border border-[#3a060c]"
-                  }`}
-                  aria-label={item.label}
-                >
-                  <div className={`${showLabels ? "w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-black/25" : "flex items-center justify-center"}`}>
-                    <Icon className="w-4 h-4 shrink-0" />
-                  </div>
-
-                  {showLabels && (
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold tracking-tight truncate">{item.label}</div>
-                      <div className={`text-[10px] truncate ${isActive ? "text-white/80" : "text-[#94A3B8]"}`}>
-                        {item.sub}
-                      </div>
-                    </div>
-                  )}
-
-                  {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0" />
-                  )}
-                </motion.button>
+          <div className="space-y-1.5">
+            {showLabels && (
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+                Core Modules
               </div>
-            );
-          })}
+            )}
+            {CORE_MODULE_ITEMS.map(renderNavButton)}
+          </div>
+
+          <div className="border-t border-[#2d050a] pt-2.5 space-y-1.5">
+            {showLabels && (
+              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+                Scope &amp; Vault
+              </div>
+            )}
+            {GOVERNANCE_ITEMS.map(renderNavButton)}
+          </div>
         </nav>
 
-        {/* Bottom: Utility Controls */}
+        {/* Footer Utilities & Quick Privacy/Stop Controls */}
         <div
-          className={`flex flex-col gap-2 pt-3 border-t border-[#3a060c]/60 ${
+          className={`flex flex-col gap-2 pt-3 border-t border-[#2d050a] ${
             showLabels ? "px-3 items-stretch" : "items-center"
           }`}
         >
+          {isMonitoring && onEmergencyStop && (
+            <button
+              type="button"
+              onClick={onEmergencyStop}
+              aria-label="Emergency stop all live capture"
+              className={`flex items-center gap-2 bg-[#C52B3A] hover:bg-[#7F131E] text-white border border-[#FF4D5E]/60 cursor-pointer transition-colors ${
+                showLabels
+                  ? "px-3 py-2 rounded-xl text-xs font-bold"
+                  : "w-9 h-9 rounded-full justify-center"
+              }`}
+            >
+              <OctagonAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {showLabels && <span className="truncate">Emergency Stop</span>}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={toggleMute}
+            aria-pressed={isMuted}
+            aria-label={isMuted ? "Unmute alert chimes" : "Mute alert chimes"}
             className={`flex items-center gap-2.5 transition-colors border cursor-pointer ${
               showLabels ? "px-3 py-2 rounded-xl text-xs font-medium" : "w-9 h-9 rounded-full justify-center"
             } ${
@@ -227,15 +367,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? "bg-[#C52B3A]/20 text-[#FF4D5E] border-[#C52B3A]/40"
                 : "bg-[#1c0407] text-[#AEB8C3] hover:text-white border-[#3a060c] hover:border-[#4a070d]"
             }`}
-            aria-label="Toggle Alert Chimes"
           >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5 shrink-0" /> : <Volume2 className="w-3.5 h-3.5 shrink-0" />}
+            {isMuted ? (
+              <VolumeX className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            )}
             {showLabels && <span className="truncate">{isMuted ? "Alerts: Muted" : "Alerts: Active"}</span>}
           </button>
 
           <button
             type="button"
             onClick={toggleLowResource}
+            aria-pressed={isLowResource}
+            aria-label="Toggle Eco Performance Mode"
             className={`flex items-center gap-2.5 transition-colors border cursor-pointer ${
               showLabels ? "px-3 py-2 rounded-xl text-xs font-medium" : "w-9 h-9 rounded-full justify-center"
             } ${
@@ -243,32 +388,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ? "bg-[#F59E0B]/20 text-[#F59E0B] border-[#F59E0B]/40"
                 : "bg-[#1c0407] text-[#AEB8C3] hover:text-white border-[#3a060c] hover:border-[#4a070d]"
             }`}
-            aria-label="Toggle Performance Mode"
           >
-            <Gauge className="w-3.5 h-3.5 shrink-0" />
+            <Gauge className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {showLabels && <span className="truncate">{isLowResource ? "Eco Mode: ON" : "Full Performance"}</span>}
           </button>
 
           <button
             type="button"
             onClick={onRefresh}
+            aria-label="Refresh telemetry"
             className={`flex items-center gap-2.5 bg-[#1c0407] text-[#AEB8C3] hover:text-white border border-[#3a060c] hover:border-[#4a070d] cursor-pointer ${
               showLabels ? "px-3 py-2 rounded-xl text-xs font-medium" : "w-9 h-9 rounded-full justify-center"
             }`}
-            aria-label="Refresh Status"
           >
-            <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+            <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {showLabels && <span className="truncate">Refresh Telemetry</span>}
           </button>
 
           <div
-            className={`flex items-center gap-2 mt-1 ${showLabels ? "px-2" : "justify-center"}`}
-            title={isMonitoring ? "Defense Active" : "Defense Standby"}
+            className={`flex items-center gap-2 mt-0.5 ${showLabels ? "px-2" : "justify-center"}`}
+            title={isMonitoring ? "Capture Active" : "Standby (Safe Default)"}
           >
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 isMonitoring ? "bg-[#10B981] animate-pulse" : "bg-[#64748B]"
               }`}
+              aria-hidden="true"
             />
             {showLabels && (
               <span className="text-[10px] font-mono text-[#94A3B8] truncate">
@@ -282,4 +427,5 @@ export const Sidebar: React.FC<SidebarProps> = ({
   );
 };
 
+export const Sidebar = memo(SidebarInner);
 export default Sidebar;

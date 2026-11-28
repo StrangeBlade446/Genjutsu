@@ -1,11 +1,11 @@
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import React, { useState, useEffect, useCallback, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { CircularNav } from "./components/CircularNav";
 import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
-import { CaptureSource, fetchCaptureSources } from "./services/api";
+import { CaptureSource, fetchCaptureSources, triggerEmergencyStop } from "./services/api";
 
 // Code-split application pages
 const LandingPage = lazy(() =>
@@ -49,13 +49,28 @@ const AppContent: React.FC = () => {
     return saved === "light" ? "light" : "dark";
   });
 
-  const toggleTheme = () => {
+  const [isSidebarPinned, setIsSidebarPinned] = useState<boolean>(() => {
+    const saved = localStorage.getItem("genjutsu_sidebar_pinned");
+    if (saved === "true") return true;
+    if (saved === "false") return false;
+    return typeof window !== "undefined" ? window.innerWidth >= 1280 : true;
+  });
+
+  const toggleSidebarPin = useCallback(() => {
+    setIsSidebarPinned((prev) => {
+      const next = !prev;
+      localStorage.setItem("genjutsu_sidebar_pinned", String(next));
+      return next;
+    });
+  }, []);
+
+  const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "light" ? "dark" : "light";
       localStorage.setItem("genjutsu_theme", next);
       return next;
     });
-  };
+  }, []);
 
   const [hasCalibrated, setHasCalibrated] = useState<boolean>(() => {
     return sessionStorage.getItem("genjutsu_calibrated") === "true";
@@ -77,7 +92,7 @@ const AppContent: React.FC = () => {
 
   const [sources, setSources] = useState<CaptureSource[]>([]);
 
-  const loadSources = async () => {
+  const loadSources = useCallback(async () => {
     try {
       const list = await fetchCaptureSources();
       setSources(list);
@@ -86,27 +101,37 @@ const AppContent: React.FC = () => {
         { id: "monitor:0", name: "Primary Display (Default)", kind: "display" },
       ]);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadSources();
-  }, [isConnected]);
+  }, [isConnected, loadSources]);
 
-  const handleCalibrationComplete = () => {
+  const handleCalibrationComplete = useCallback(() => {
     sessionStorage.setItem("genjutsu_calibrated", "true");
     setHasCalibrated(true);
-  };
+  }, []);
 
-  const handleNavigateWithEye = (targetPath: string) => {
+  const handleNavigateWithEye = useCallback((targetPath: string) => {
     setPendingNavTarget(targetPath);
-  };
+  }, []);
 
-  const handleNavTransitionComplete = () => {
+  const handleNavTransitionComplete = useCallback(() => {
     if (pendingNavTarget) {
       navigate(pendingNavTarget);
       setPendingNavTarget(null);
     }
-  };
+  }, [navigate, pendingNavTarget]);
+
+  const handleRefreshAll = useCallback(() => {
+    refreshStatus();
+    loadSources();
+  }, [refreshStatus, loadSources]);
+
+  const handleSidebarEmergencyStop = useCallback(async () => {
+    await triggerEmergencyStop();
+    handleRefreshAll();
+  }, [handleRefreshAll]);
 
   return (
     <div
@@ -145,11 +170,11 @@ const AppContent: React.FC = () => {
       <Sidebar
         status={status}
         isConnected={isConnected}
-        onRefresh={() => {
-          refreshStatus();
-          loadSources();
-        }}
+        onRefresh={handleRefreshAll}
         onNavigateWithEye={handleNavigateWithEye}
+        isPinned={!isLanding && isSidebarPinned}
+        onTogglePin={isLanding ? undefined : toggleSidebarPin}
+        onEmergencyStop={handleSidebarEmergencyStop}
       />
 
       {/* 4. EXPANDABLE CIRCULAR NAVIGATION */}
@@ -166,7 +191,11 @@ const AppContent: React.FC = () => {
       />
 
       {/* MAIN ROUTED APPLICATION CONTENT */}
-      <div className="flex-1 md:pl-20 flex flex-col min-h-screen w-full relative z-10">
+      <div
+        className={`flex-1 flex flex-col min-h-screen w-full relative z-10 transition-[padding] duration-200 ${
+          !isLanding && isSidebarPinned ? "md:pl-64" : "md:pl-20"
+        }`}
+      >
         <main
           id="main-content"
           tabIndex={-1}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { memo, useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "motion/react";
 import gsap from "gsap";
@@ -43,22 +43,24 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/settings", label: "Governance", sub: "Models, Theme & Privacy", icon: SettingsIcon },
 ];
 
-export const CircularNav: React.FC<CircularNavProps> = ({
+const CircularNavInner: React.FC<CircularNavProps> = ({
   onNavigateWithEye,
   isConnected = true,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Close on Escape key
+  // Close on Escape key & restore focus to trigger orb
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -108,6 +110,7 @@ export const CircularNav: React.FC<CircularNavProps> = ({
     <div ref={containerRef} className="fixed top-5 right-5 z-40 select-none">
       {/* 1. COMPACT TRIGGER CIRCLE BUTTON (MOTION SPRING + GSAP TILT) */}
       <motion.button
+        ref={triggerRef}
         onClick={() => setIsOpen(!isOpen)}
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.93 }}
@@ -243,4 +246,5 @@ export const CircularNav: React.FC<CircularNavProps> = ({
   );
 };
 
+export const CircularNav = memo(CircularNavInner);
 export default CircularNav;
