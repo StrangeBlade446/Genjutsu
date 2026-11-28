@@ -36,12 +36,14 @@ export interface SystemStatus {
   monitoring: {
     active: boolean;
     status: string;
-    source?: string | { id: string; title: string; kind?: string };
+    source?: string | { id: string; title: string; kind?: string; process_name?: string };
     source_id?: string;
     frames_captured?: number;
     audio_chunks?: number;
     last_error?: string | null;
   };
+  monitoring_enabled?: boolean;
+  active_source_scope?: string | null;
   live_status: {
     video: "idle" | "inferring" | "authentic" | "concerning_evidence" | string;
     audio: "idle" | "inferring" | "authentic" | "concerning_evidence" | string;
@@ -63,6 +65,7 @@ export interface SystemStatus {
     temp_dir: string;
     transcript_preview: boolean;
     local_processing: boolean;
+    dpapi_active?: boolean;
   };
   alerts_mute: boolean;
   low_resource_mode: boolean;
@@ -157,6 +160,16 @@ export interface MediaAnalysisResult {
     confidence?: number;
     explanation: string;
   };
+  audio_summary?: {
+    duration_sec: number;
+    sample_rate: number;
+    rms: number;
+    peak_db: number;
+    bins: number[];
+  } | null;
+  media_sha256?: string;
+  record_id?: string;
+  source_scope?: string;
   financial?: FinancialAnalysis | null;
   transcript?: {
     status?: string;
@@ -352,5 +365,330 @@ export async function previewFinancial(text: string): Promise<FinancialAnalysis>
     body: JSON.stringify({ text }),
   });
   if (!res.ok) throw new Error("Failed to preview financial risk");
+  return res.json();
+}
+
+// =========================================================================
+// GENJUTSU V2 MODULE APIs
+// =========================================================================
+
+export type SourceScope = "protected_communication" | "analysis_only" | "ignored";
+
+export interface SourcePolicy {
+  source_id: string;
+  source_type: string;
+  label: string;
+  process_name?: string | null;
+  window_title?: string | null;
+  scope: SourceScope;
+  mic_capture_allowed: boolean;
+  updated_at: number;
+  browser_limitation?: string | null;
+}
+
+export interface CoreStatus {
+  identity: {
+    user_sid: string;
+    account_name: string;
+    username: string;
+    domain: string;
+    hostname: string;
+    is_local_admin: boolean;
+    platform: string;
+  };
+  monitoring_enabled: boolean;
+  echo_mic_enabled: boolean;
+  policies_count: number;
+  modules: Record<
+    string,
+    {
+      name: string;
+      status: string;
+      message: string;
+      last_updated: number;
+      metrics?: Record<string, any>;
+    }
+  >;
+  recent_events: Array<any>;
+}
+
+export async function startScopedMonitor(opts: {
+  sourceId: string;
+  scope?: SourceScope;
+  includeMic?: boolean;
+  enableMonitoring?: boolean;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/monitor/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      source_id: opts.sourceId,
+      acknowledged: true,
+      scope: opts.scope,
+      include_mic: Boolean(opts.includeMic),
+      enable_monitoring: Boolean(opts.enableMonitoring),
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to start scoped capture");
+  }
+  return res.json();
+}
+
+export async function fetchCoreStatus(): Promise<CoreStatus> {
+  const res = await fetch(`${API_BASE}/api/core/status`);
+  if (!res.ok) throw new Error("Failed to load Core status");
+  return res.json();
+}
+
+export async function triggerEmergencyStop(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/core/emergency-stop`, { method: "POST" });
+  if (!res.ok) throw new Error("Emergency stop failed");
+  return res.json();
+}
+
+export async function revokeAllPermissions(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/core/revoke`, { method: "POST" });
+  if (!res.ok) throw new Error("Failed to revoke permissions");
+  return res.json();
+}
+
+export async function fetchScopeState(): Promise<{
+  identity: CoreStatus["identity"];
+  monitoring_enabled: boolean;
+  echo_mic_enabled: boolean;
+  policies: SourcePolicy[];
+  scope_definitions: Record<string, string>;
+}> {
+  const res = await fetch(`${API_BASE}/api/scope/state`);
+  if (!res.ok) throw new Error("Failed to load monitoring scope state");
+  return res.json();
+}
+
+export async function setMonitoringEnabled(enabled: boolean): Promise<{ ok: boolean; monitoring_enabled: boolean }> {
+  const res = await fetch(`${API_BASE}/api/scope/monitoring`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw new Error("Failed to toggle monitoring state");
+  return res.json();
+}
+
+export async function setMicEnabled(enabled: boolean): Promise<{ ok: boolean; echo_mic_enabled: boolean }> {
+  const res = await fetch(`${API_BASE}/api/scope/mic`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw new Error("Failed to update microphone permission");
+  return res.json();
+}
+
+export async function upsertSourcePolicy(policy: {
+  source_id: string;
+  source_type?: string;
+  label: string;
+  scope: SourceScope;
+  process_name?: string | null;
+  window_title?: string | null;
+  mic_capture_allowed?: boolean;
+}): Promise<{ ok: boolean; policy: SourcePolicy }> {
+  const res = await fetch(`${API_BASE}/api/scope/policies`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(policy),
+  });
+  if (!res.ok) throw new Error("Failed to save source policy");
+  return res.json();
+}
+
+export async function deleteSourcePolicy(sourceId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/scope/policies/${encodeURIComponent(sourceId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error("Failed to delete source policy");
+}
+
+// Vault APIs
+export async function fetchVaultStatus(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/vault/status`);
+  if (!res.ok) throw new Error("Failed to fetch Vault status");
+  return res.json();
+}
+
+export async function fetchVaultRecords(module?: string, limit = 100): Promise<any[]> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (module) qs.set("module", module);
+  const res = await fetch(`${API_BASE}/api/vault/records?${qs.toString()}`);
+  if (!res.ok) throw new Error("Failed to load Vault records");
+  const data = await res.json();
+  return data.records || [];
+}
+
+export async function approveFlaggedEvidence(recordId: string, evidence: Record<string, any>): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/vault/evidence/${encodeURIComponent(recordId)}/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ evidence }),
+  });
+  if (!res.ok) throw new Error("Failed to save flagged evidence");
+  return res.json();
+}
+
+export async function exportVaultReport(fmt: "json" | "markdown" = "json", includeEvidence = false): Promise<{ format: string; content: string }> {
+  const res = await fetch(`${API_BASE}/api/vault/export?fmt=${fmt}&include_evidence=${includeEvidence}`);
+  if (!res.ok) throw new Error("Failed to export Vault report");
+  return res.json();
+}
+
+export async function purgeVault(includeEnrollments = false, includePolicies = false): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/vault/purge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ include_enrollments: includeEnrollments, include_policies: includePolicies }),
+  });
+  if (!res.ok) throw new Error("Failed to purge Vault");
+  return res.json();
+}
+
+// Cadence APIs
+export async function fetchCadenceProfile(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/profile`);
+  if (!res.ok) throw new Error("Failed to load Cadence profile");
+  return res.json();
+}
+
+export async function enrollCadence(consented: boolean, samples: Array<{ key_events: any[]; mouse_events: any[] }>): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/enroll`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ consented, samples }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Cadence enrollment failed");
+  }
+  return res.json();
+}
+
+export async function verifyCadence(key_events: any[], mouse_events: any[]): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key_events, mouse_events }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Cadence verification failed");
+  }
+  return res.json();
+}
+
+export async function deleteCadenceProfile(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/profile`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to delete Cadence baseline");
+  return res.json();
+}
+
+// Sentinel APIs
+export async function fetchSentinelSummary(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sentinel/summary`);
+  if (!res.ok) throw new Error("Failed to fetch Sentinel summary");
+  return res.json();
+}
+
+export async function fetchSentinelLogons(limit = 80): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sentinel/logons?limit=${limit}`);
+  if (!res.ok) throw new Error("Failed to fetch logon events");
+  return res.json();
+}
+
+export async function fetchSentinelProcesses(limit = 120): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sentinel/processes?limit=${limit}`);
+  if (!res.ok) throw new Error("Failed to fetch processes");
+  return res.json();
+}
+
+export async function fetchSentinelNetwork(limit = 120): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sentinel/network?limit=${limit}`);
+  if (!res.ok) throw new Error("Failed to fetch network sockets");
+  return res.json();
+}
+
+export async function fetchSentinelPersistence(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sentinel/persistence`);
+  if (!res.ok) throw new Error("Failed to fetch startup persistence");
+  return res.json();
+}
+
+// Sense & Shield APIs
+export async function analyzeSenseText(
+  text: string,
+  sourceScope: "protected_communication" | "analysis_only" = "protected_communication"
+): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sense/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, source_scope: sourceScope }),
+  });
+  if (!res.ok) throw new Error("Sense analysis failed");
+  return res.json();
+}
+
+export async function fetchSenseRules(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sense/rules`);
+  if (!res.ok) throw new Error("Failed to fetch Sense rules");
+  return res.json();
+}
+
+export async function updateSenseRules(patch: {
+  sensitivity?: "low" | "medium" | "high";
+  custom_phrases?: string[];
+  enable_ocr?: boolean;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/sense/rules`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(patch),
+  });
+  if (!res.ok) throw new Error("Failed to update Sense rules");
+  return res.json();
+}
+
+export async function fetchShieldDomains(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/shield/domains`);
+  if (!res.ok) throw new Error("Failed to fetch Shield domains");
+  return res.json();
+}
+
+export async function fetchShieldIncidents(limit = 100): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/shield/incidents?limit=${limit}`);
+  if (!res.ok) throw new Error("Failed to fetch Shield incidents");
+  return res.json();
+}
+
+export async function sendIncidentFeedback(
+  incidentId: string,
+  status: "open" | "reviewed" | "false_positive" | "muted",
+  feedback?: string
+): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/shield/incidents/${encodeURIComponent(incidentId)}/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status, feedback }),
+  });
+  if (!res.ok) throw new Error("Failed to save incident feedback");
+  return res.json();
+}
+
+export async function muteShieldSource(sourceId: string, muted: boolean): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/shield/mute`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source_id: sourceId, muted }),
+  });
+  if (!res.ok) throw new Error("Failed to update source mute");
   return res.json();
 }

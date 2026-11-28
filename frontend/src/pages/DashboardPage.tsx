@@ -1,42 +1,32 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  Shield,
-  ShieldAlert,
   ShieldCheck,
-  Radio,
-  FileSearch,
-  Activity,
-  Cpu,
-  Monitor,
-  Volume2,
-  AlertTriangle,
-  CheckCircle2,
-  ExternalLink,
+  ShieldAlert,
   Play,
   Square,
-  RefreshCw,
-  AppWindow,
-  ArrowRight,
-  Video,
-  MessageSquare,
+  SlidersHorizontal,
+  UserCheck,
+  Activity,
+  Cpu,
   Lock,
+  ArrowRight,
+  RefreshCw,
 } from "lucide-react";
 import {
-  SystemStatus,
   AlertItem,
   CaptureSource,
-  startMonitor,
+  CoreStatus,
+  SourceScope,
+  SystemStatus,
+  fetchCoreStatus,
+  fetchShieldDomains,
+  setMonitoringEnabled,
+  startScopedMonitor,
   stopMonitor,
+  triggerEmergencyStop,
 } from "../services/api";
-import { MetricCard } from "../components/MetricCard";
-import { Badge } from "../components/ui/Badge";
-import { Button } from "../components/ui/Button";
-import { Card, CardHeader, CardTitle, CardDescription } from "../components/ui/Card";
-import { Dialog } from "../components/ui/Dialog";
-import { AlertBanner } from "../components/ui/AlertBanner";
-import { EmptyState } from "../components/ui/EmptyState";
-import { Select } from "../components/ui/Select";
+import { ModuleHeader } from "../components/ModuleHeader";
 
 interface DashboardPageProps {
   status: SystemStatus | null;
@@ -46,19 +36,43 @@ interface DashboardPageProps {
   onRefresh: () => void;
 }
 
-interface AppIntegration {
-  name: string;
-  category: "Video Conferencing" | "Enterprise Messaging" | "Browser Session";
-  matchPattern: RegExp;
-}
-
-const SUPPORTED_APPS: AppIntegration[] = [
-  { name: "Zoom", category: "Video Conferencing", matchPattern: /zoom/i },
-  { name: "Microsoft Teams", category: "Video Conferencing", matchPattern: /teams/i },
-  { name: "Slack", category: "Enterprise Messaging", matchPattern: /slack/i },
-  { name: "Google Meet", category: "Video Conferencing", matchPattern: /meet/i },
-  { name: "Webex", category: "Video Conferencing", matchPattern: /webex/i },
-  { name: "Chrome / Edge Browser", category: "Browser Session", matchPattern: /chrome|edge|firefox|browser/i },
+const DOMAIN_META = [
+  {
+    key: "mediaManipulationRisk",
+    label: "Media Manipulation Risk",
+    source: "Vision & Echo",
+    route: "/vision",
+    valueFn: (d: any) => `${Math.round((d?.score || 0) * 100)}%`,
+    subFn: (d: any) => d?.status || "idle",
+  },
+  {
+    key: "interactionRisk",
+    label: "Interaction Scam Risk",
+    source: "Genjutsu Sense",
+    route: "/sense",
+    valueFn: (d: any) => `${Math.round((d?.score || 0) * 100)}%`,
+    subFn: (d: any) => (d?.alerts_suppressed ? "analysis-only (suppressed)" : d?.status || "idle"),
+  },
+  {
+    key: "behavioralConsistency",
+    label: "Behavioral Consistency",
+    source: "Genjutsu Cadence",
+    route: "/cadence",
+    valueFn: (d: any) =>
+      typeof d?.consistency_score === "number" ? `${Math.round(d.consistency_score * 100)}%` : "Unenrolled",
+    subFn: (d: any) => d?.status || "not_enrolled",
+  },
+  {
+    key: "deviceRisk",
+    label: "Device & Session Risk",
+    source: "Genjutsu Sentinel",
+    route: "/sentinel",
+    valueFn: (d: any) => `${Math.round((d?.score || 0) * 100)}%`,
+    subFn: (d: any) =>
+      d?.logons_available
+        ? `${d?.failed_count || 0} failed / ${d?.rdp_or_reconnect_count || 0} remote`
+        : d?.status || "standby",
+  },
 ];
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
@@ -69,536 +83,384 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onRefresh,
 }) => {
   const navigate = useNavigate();
-  const [isConsentOpen, setIsConsentOpen] = useState(false);
-  const [selectedSourceId, setSelectedSourceId] = useState<string>("");
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [core, setCore] = useState<CoreStatus | null>(null);
+  const [domains, setDomains] = useState<Record<string, any>>({});
+  const [openIncidents, setOpenIncidents] = useState(0);
+  const [selectedSourceId, setSelectedSourceId] = useState("");
+  const [chosenScope, setChosenScope] = useState<SourceScope>("protected_communication");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const isMonitoring = Boolean(status?.monitoring?.active);
-  const videoStatus = status?.live_status?.video || "idle";
-  const audioStatus = status?.live_status?.audio || "idle";
-  const financialStatus = status?.live_status?.financial || "idle";
-
-  // Calculate severity statistics from alerts
-  const criticalCount = alerts.filter(
-    (a) => a.severity === "critical" || a.severity === "danger"
-  ).length;
-  const cautionCount = alerts.filter((a) => a.severity === "caution").length;
-  const infoCount = alerts.filter((a) => a.severity === "info").length;
-
-  const handleStartCapture = async () => {
-    const targetSource = selectedSourceId || (sources[0]?.id || "monitor:0");
-    setIsActionLoading(true);
-    setActionError(null);
+  const loadObservatory = useCallback(async () => {
     try {
-      await startMonitor(targetSource);
-      setIsConsentOpen(false);
+      const [c, sh] = await Promise.all([fetchCoreStatus(), fetchShieldDomains()]);
+      setCore(c);
+      setDomains(sh.domains || {});
+      setOpenIncidents(sh.open_incidents_count || 0);
+    } catch {
+      // Backend might be reconnecting
+    }
+  }, []);
+
+  useEffect(() => {
+    loadObservatory();
+    const t = setInterval(loadObservatory, 5000);
+    return () => clearInterval(t);
+  }, [loadObservatory]);
+
+  const isCaptureRunning = Boolean(status?.monitoring?.active);
+  const monitoringEnabled = Boolean(core?.monitoring_enabled ?? status?.monitoring_enabled);
+
+  const handleToggleMonitoringMaster = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await setMonitoringEnabled(!monitoringEnabled);
+      await loadObservatory();
       onRefresh();
-      navigate("/monitor");
-    } catch (err: any) {
-      setActionError(err.message || "Failed to start capture");
+    } catch (e: any) {
+      setError(e.message);
     } finally {
-      setIsActionLoading(false);
+      setBusy(false);
     }
   };
 
-  const handleStopCapture = async () => {
-    setIsActionLoading(true);
-    setActionError(null);
+  const handleStartScoped = async () => {
+    setBusy(true);
+    setError(null);
     try {
-      await stopMonitor();
+      const src = selectedSourceId || sources[0]?.id || "monitor:0";
+      await startScopedMonitor({
+        sourceId: src,
+        scope: chosenScope,
+        enableMonitoring: true,
+      });
+      await loadObservatory();
       onRefresh();
-    } catch (err: any) {
-      setActionError(err.message || "Failed to stop capture");
+    } catch (e: any) {
+      setError(e.message);
     } finally {
-      setIsActionLoading(false);
+      setBusy(false);
+    }
+  };
+
+  const handleEmergencyStop = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await triggerEmergencyStop();
+      await loadObservatory();
+      onRefresh();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
+      <ModuleHeader
+        eyebrow="Security Observatory"
+        title="Human Trust Command"
+        subtitle="Unified multi-domain defense across media authenticity, conversation safety, behavioral cadence, Windows session integrity, and encrypted local storage."
+        monitoringActive={isCaptureRunning || monitoringEnabled}
+        onEmergencyStop={handleEmergencyStop}
+        badge={
+          <span
+            className={`gj-pill ${
+              isConnected
+                ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]"
+                : "bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)]"
+            }`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-current" />
+            {isConnected ? "Local Core Connected" : "Reconnecting"}
+          </span>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              onRefresh();
+              loadObservatory();
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold gj-card hover:border-[var(--gj-border-strong)] cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Refresh
+          </button>
+        }
+      />
 
+      {error && (
+        <div className="gj-card p-3.5 border-[var(--gj-crimson)] bg-[var(--gj-crimson-soft)] text-xs font-medium text-[var(--gj-crimson)]">
+          {error}
+        </div>
+      )}
 
-      {/* Hero Protection Posture Banner */}
-      <div className="bg-[#180306]/95 backdrop-blur-md p-6 lg:p-8 rounded-3xl border border-[#3a060c] shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[11px] font-mono uppercase tracking-widest text-[#FF4D5E] flex items-center gap-1.5 font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF4D5E] animate-pulse" />
-                Security Command Dashboard
-              </span>
-              <span className="text-[#3a060c]">•</span>
-              <span className="text-[11px] font-mono text-[#AEB8C3]">
-                100% On-Device Air-Gap
-              </span>
+      {/* Identity & Master Consent Control Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="gj-card p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)] flex items-center justify-center">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)]">
+                  Windows Session Binding
+                </div>
+                <div className="text-sm font-bold text-[var(--gj-text)]">
+                  {core?.identity?.account_name || "Resolving local Windows profile..."}
+                </div>
+              </div>
             </div>
-
-            <h1 className="text-2xl font-bold font-sans tracking-tight text-white flex items-center gap-2.5">
-              {isMonitoring ? (
-                <>
-                  <ShieldCheck className="w-7 h-7 text-[#10B981] shrink-0" />
-                  <span>Autonomous Shield Active</span>
-                </>
-              ) : (
-                <>
-                  <Shield className="w-7 h-7 text-[#AEB8C3] shrink-0" />
-                  <span>Defense Shield on Standby</span>
-                </>
-              )}
-            </h1>
-
-            <p className="text-xs font-sans text-[#AEB8C3] leading-relaxed">
-              {isMonitoring
-                ? "Active optical inspection and WASAPI loopback audio discrimination engaged. Genjutsu is analyzing communications for synthetic voice cloning, face manipulation artifacts, and urgent financial coercion."
-                : "Continuous protection is paused. Engage the Live Sentinel to begin real-time optical frame analysis and audio loopback verification on financial communications."}
-            </p>
+            <span className="gj-pill bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)]">
+              {core?.identity?.is_local_admin ? "Admin" : "Standard"}
+            </span>
           </div>
-
-          {/* Master Action Trigger */}
-          <div className="flex flex-wrap items-center gap-3">
-            {isMonitoring ? (
-              <Button
-                variant="danger"
-                size="lg"
-                isLoading={isActionLoading}
-                onClick={handleStopCapture}
-                leftIcon={<Square className="w-4 h-4 fill-current" />}
-              >
-                Disengage Shield
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="lg"
-                disabled={!isConnected}
-                onClick={() => {
-                  setSelectedSourceId(sources[0]?.id || "monitor:0");
-                  setIsConsentOpen(true);
-                }}
-                leftIcon={<Play className="w-4 h-4 fill-current" />}
-              >
-                Engage Sentinel Shield
-              </Button>
-            )}
-
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => navigate("/analyze")}
-              leftIcon={<FileSearch className="w-4 h-4" />}
-            >
-              Inspect File
-            </Button>
+          <div className="text-[11px] font-mono text-[var(--gj-text-muted)] truncate">
+            SID: {core?.identity?.user_sid || "pending"} • Host: {core?.identity?.hostname || "local"}
           </div>
         </div>
 
-        {actionError && (
-          <div className="mt-4">
-            <AlertBanner
-              variant="danger"
-              title="Capture Operation Failed"
-              message={actionError}
-              onDismiss={() => setActionError(null)}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* 4-Card Primary Telemetry Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          title="Optical ViT Core"
-          value={
-            videoStatus === "concerning_evidence"
-              ? "ANOMALY"
-              : videoStatus === "inferring"
-              ? "INSPECTING"
-              : isMonitoring
-              ? "AUTHENTIC"
-              : "STANDBY"
-          }
-          subValue={isMonitoring ? "1.0 FPS GDI Sampling" : "MSS Engine Idle"}
-          badge={
-            videoStatus === "concerning_evidence"
-              ? "ALERT"
-              : isMonitoring
-              ? "ACTIVE"
-              : "IDLE"
-          }
-          badgeColor={
-            videoStatus === "concerning_evidence"
-              ? "rose"
-              : isMonitoring
-              ? "emerald"
-              : "zinc"
-          }
-          icon={<Monitor className="w-4 h-4" />}
-          glow={videoStatus === "concerning_evidence"}
-        />
-
-        <MetricCard
-          title="Acoustic Vocoder"
-          value={
-            audioStatus === "concerning_evidence"
-              ? "SYNTHETIC"
-              : audioStatus === "inferring"
-              ? "INSPECTING"
-              : isMonitoring
-              ? "NATURAL"
-              : "STANDBY"
-          }
-          subValue={isMonitoring ? "16 kHz Loopback" : "WASAPI Idle"}
-          badge={
-            audioStatus === "concerning_evidence"
-              ? "ALERT"
-              : isMonitoring
-              ? "ACTIVE"
-              : "IDLE"
-          }
-          badgeColor={
-            audioStatus === "concerning_evidence"
-              ? "rose"
-              : isMonitoring
-              ? "emerald"
-              : "zinc"
-          }
-          icon={<Volume2 className="w-4 h-4" />}
-          glow={audioStatus === "concerning_evidence"}
-        />
-
-        <MetricCard
-          title="Financial Scam NLP"
-          value={
-            financialStatus === "danger"
-              ? "CRITICAL"
-              : financialStatus === "caution"
-              ? "ELEVATED"
-              : isMonitoring
-              ? "NORMAL"
-              : "STANDBY"
-          }
-          subValue="Compounding Risk Model"
-          badge={
-            financialStatus === "danger"
-              ? "DANGER"
-              : financialStatus === "caution"
-              ? "CAUTION"
-              : isMonitoring
-              ? "NORMAL"
-              : "IDLE"
-          }
-          badgeColor={
-            financialStatus === "danger"
-              ? "rose"
-              : financialStatus === "caution"
-              ? "amber"
-              : isMonitoring
-              ? "emerald"
-              : "zinc"
-          }
-          icon={<ShieldAlert className="w-4 h-4" />}
-          glow={financialStatus === "danger"}
-        />
-
-        <MetricCard
-          title="System Footprint"
-          value={`${status?.resources?.process_rss_mb || 320} MB`}
-          subValue={`CPU: ${status?.resources?.process_cpu_percent || 0}% • ${
-            status?.resources?.device || "CPU AVX2"
-          }`}
-          badge="100% LOCAL"
-          badgeColor="cyan"
-          icon={<Cpu className="w-4 h-4" />}
-        />
-      </div>
-
-      {/* Middle Section: Severity Summary & Supported Applications */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Threat Severity Breakdown Card */}
-        <Card className="flex flex-col justify-between">
-          <div>
-            <CardHeader>
-              <div>
-                <CardTitle>
-                  <Activity className="w-4 h-4 text-[#C52B3A]" />
-                  Threat Severity Breakdown
-                </CardTitle>
-                <CardDescription>
-                  Cumulative security incidents detected during this session.
-                </CardDescription>
+        <div className="gj-card p-5 lg:col-span-2 flex flex-col justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)]">
+                Scoped Live Capture Control (Default OFF)
               </div>
-            </CardHeader>
-
-            <div className="grid grid-cols-3 gap-2.5 my-3">
-              <div className="p-3 rounded-2xl bg-[#FEF2F2] border border-[#C52B3A]/20 text-center">
-                <div className="text-[10px] font-mono text-[#C52B3A] uppercase tracking-wider font-bold">
-                  Critical
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#991B1B] mt-1 tabular-nums">
-                  {criticalCount}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#FFFBEB] border border-[#F59E0B]/20 text-center">
-                <div className="text-[10px] font-mono text-[#B45309] uppercase tracking-wider font-bold">
-                  Caution
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#92400E] mt-1 tabular-nums">
-                  {cautionCount}
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#F8F9FA] border border-[#E4E7EC] text-center">
-                <div className="text-[10px] font-mono text-[#667085] uppercase tracking-wider font-semibold">
-                  Info
-                </div>
-                <div className="text-2xl font-bold font-mono text-[#17191D] mt-1 tabular-nums">
-                  {infoCount}
-                </div>
-              </div>
+              <p className="text-xs text-[var(--gj-text-secondary)] mt-0.5">
+                {isCaptureRunning
+                  ? `Capturing ${typeof status?.monitoring?.source === "object" ? status?.monitoring?.source?.title : status?.monitoring?.source || "selected source"} (${status?.active_source_scope || "scoped"})`
+                  : monitoringEnabled
+                  ? "Monitoring permission ON — select an allowlisted window or monitor below."
+                  : "Live monitoring is OFF. Nothing is captured until you explicitly enable and pick a scope."}
+              </p>
             </div>
-
-            <p className="text-xs text-[#667085] leading-relaxed font-sans">
-              Genjutsu evaluates threat probability using multi-factor compounding logic. Alerts trigger only when visual, acoustic, or transcript indicators exceed deterministic thresholds.
-            </p>
-          </div>
-
-          <div className="pt-4 border-t border-[#F2F4F7] flex items-center justify-between">
-            <span className="text-[11px] font-mono text-[#667085]">
-              {alerts.length} total events recorded
-            </span>
-            <Link
-              to="/history"
-              className="text-xs font-mono text-[#C52B3A] hover:text-[#991B24] flex items-center gap-1 font-semibold"
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleToggleMonitoringMaster}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                monitoringEnabled
+                  ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)] border border-[var(--gj-emerald)]/30"
+                  : "bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)] border border-[var(--gj-border)]"
+              }`}
             >
-              <span>View Audit Log</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+              {monitoringEnabled ? "Monitoring Permission: ON" : "Monitoring Permission: OFF"}
+            </button>
           </div>
-        </Card>
 
-        {/* Supported Communications & Monitored Targets */}
-        <Card className="lg:col-span-2 flex flex-col justify-between">
-          <div>
-            <CardHeader>
-              <div>
-                <CardTitle>
-                  <AppWindow className="w-4 h-4 text-[#C52B3A]" />
-                  Protected Applications & Targets
-                </CardTitle>
-                <CardDescription>
-                  Real-time status of supported financial and communication platforms.
-                </CardDescription>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={onRefresh}
-                leftIcon={<RefreshCw className="w-3 h-3" />}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={selectedSourceId || sources[0]?.id || ""}
+              onChange={(e) => setSelectedSourceId(e.target.value)}
+              className="gj-input px-3 py-2 text-xs font-medium flex-1 min-w-[180px]"
+              aria-label="Capture Source"
+            >
+              {sources.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.kind || "source"})
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={chosenScope}
+              onChange={(e) => setChosenScope(e.target.value as SourceScope)}
+              className="gj-input px-3 py-2 text-xs font-medium"
+              aria-label="Monitoring Scope"
+            >
+              <option value="protected_communication">Protected Communication (Calls + Scam Shield)</option>
+              <option value="analysis_only">Analysis Only (Media Only, No Scam Alerts)</option>
+            </select>
+
+            {isCaptureRunning ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  await stopMonitor();
+                  await loadObservatory();
+                  onRefresh();
+                  setBusy(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#C52B3A] text-white cursor-pointer"
               >
-                Refresh
-              </Button>
-            </CardHeader>
+                <Square className="w-3.5 h-3.5" />
+                Stop Capture
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleStartScoped}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] transition-colors cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                Start Scoped Capture
+              </button>
+            )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-56 overflow-y-auto pr-1">
-              {SUPPORTED_APPS.map((app) => {
-                // Check if any active source window matches this app
-                const matchingSource = sources.find((s) =>
-                  app.matchPattern.test(s.name || s.title || "")
-                );
-                const isCurrentMonitoring =
-                  isMonitoring &&
-                  matchingSource &&
-                  (status?.monitoring?.source_id === matchingSource.id ||
-                    (typeof status?.monitoring?.source === "object" &&
-                      status?.monitoring?.source?.id === matchingSource.id));
-
-                return (
-                  <div
-                    key={app.name}
-                    className={`p-2.5 rounded-2xl border flex items-center justify-between text-xs transition-colors ${
-                      isCurrentMonitoring
-                        ? "bg-[#C52B3A]/5 border-[#C52B3A]/30"
-                        : matchingSource
-                        ? "bg-[#F8F9FA] border-[#E4E7EC]"
-                        : "bg-[#F8F9FA]/50 border-[#E4E7EC]/40 opacity-70"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 truncate max-w-[180px]">
-                      <div className="p-1.5 rounded-xl bg-white border border-[#E4E7EC] text-[#17191D] shrink-0">
-                        {app.category === "Video Conferencing" ? (
-                          <Video className="w-3.5 h-3.5 text-[#C52B3A]" />
-                        ) : (
-                          <MessageSquare className="w-3.5 h-3.5 text-[#17191D]" />
-                        )}
-                      </div>
-                      <div className="truncate">
-                        <div className="font-semibold text-[#17191D] truncate">
-                          {app.name}
-                        </div>
-                        <div className="text-[10px] text-[#667085] font-mono">
-                          {app.category}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="shrink-0">
-                      {isCurrentMonitoring ? (
-                        <Badge variant="safe" size="sm" dot pulsing>
-                          Active
-                        </Badge>
-                      ) : matchingSource ? (
-                        <Badge variant="info" size="sm" dot>
-                          Ready
-                        </Badge>
-                      ) : (
-                        <Badge variant="neutral" size="sm">
-                          Standby
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-4 border-t border-[#F2F4F7] flex items-center justify-between text-xs font-mono text-[#667085]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#10B981]" />
-              WASAPI Loopback Audio Driver Active
-            </span>
-            <Link
-              to="/monitor"
-              className="text-[#C52B3A] hover:text-[#991B24] flex items-center gap-1 font-semibold"
+            <button
+              type="button"
+              onClick={() => navigate("/scope")}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--gj-border)] hover:border-[var(--gj-border-strong)] cursor-pointer"
             >
-              <span>Sentinel HUD</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Policy Onboarding
+            </button>
           </div>
-        </Card>
+        </div>
       </div>
 
-      {/* Bottom Section: Recent Incident Stream */}
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>
-              <ShieldAlert className="w-4 h-4 text-[#C52B3A]" />
-              Recent Forensic & Fraud Incidents
-            </CardTitle>
-            <CardDescription>
-              Chronological log of integrity disparities and social engineering alerts.
-            </CardDescription>
-          </div>
-          <Link
-            to="/history"
-            className="text-xs font-mono text-[#667085] hover:text-[#17191D] flex items-center gap-1 font-semibold"
+      {/* Four Independent Shield Risk Domains (Never Blindly Averaged) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold tracking-tight flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[var(--gj-crimson)]" />
+            Four Independent Security Domains
+          </h2>
+          <button
+            type="button"
+            onClick={() => navigate("/shield")}
+            className="text-xs font-semibold text-[var(--gj-crimson)] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
-            <span>Full History</span>
-            <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
-        </CardHeader>
+            Inspect Shield Correlations ({openIncidents} open)
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
 
-        {alerts.length === 0 ? (
-          <EmptyState
-            icon={<CheckCircle2 className="w-8 h-8 text-[#10B981]" />}
-            title="Zero Integrity Incidents Detected"
-            description="All sampled optical frames, audio waveforms, and speech transcript segments comply with authentic baseline parameters."
-          />
-        ) : (
-          <div className="divide-y divide-[#F2F4F7]">
-            {alerts.slice(0, 5).map((a, idx) => (
-              <div
-                key={idx}
-                className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans hover:bg-[#F8F9FA] px-2 rounded-xl transition-colors"
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {DOMAIN_META.map((item) => {
+            const d = domains[item.key] || {};
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => navigate(item.route)}
+                className="gj-card p-4 text-left hover:border-[var(--gj-crimson)] transition-all cursor-pointer flex flex-col justify-between gap-3"
               >
-                <div className="flex items-start gap-3">
-                  <div className="mt-0.5">
-                    <Badge
-                      variant={
-                        a.severity === "critical" || a.severity === "danger"
-                          ? "danger"
-                          : a.severity === "caution"
-                          ? "warning"
-                          : "safe"
-                      }
-                      size="sm"
-                    >
-                      {a.kind} • {a.severity}
-                    </Badge>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)]">
+                    {item.source}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--gj-text-muted)]" />
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold tracking-tight text-[var(--gj-text)]">
+                    {item.valueFn(d)}
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-[#17191D] font-sans">
-                      {a.title}
-                    </h4>
-                    <p className="text-[11px] text-[#667085] mt-0.5 leading-snug">
-                      {a.message}
-                    </p>
+                  <div className="text-xs font-semibold text-[var(--gj-text-secondary)] mt-0.5">
+                    {item.label}
                   </div>
                 </div>
+                <div className="text-[11px] font-mono text-[var(--gj-text-muted)] uppercase">
+                  Status: {item.subFn(d)}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-                <div className="flex items-center gap-3 shrink-0 font-mono text-[10px] text-[#667085] self-end sm:self-center">
-                  {a.category && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#F2F4F7] border border-[#E4E7EC] text-[#17191D] font-semibold">
-                      {a.category}
-                    </span>
-                  )}
-                  <span>{new Date(a.ts * 1000).toLocaleTimeString()}</span>
+      {/* Eight-Module Architecture Grid & Recent Incidents */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 gj-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[var(--gj-crimson)]" />
+              Genjutsu 8-Module Architecture Health
+            </h2>
+            <span className="text-[11px] font-mono text-[var(--gj-text-muted)]">
+              Models: {status?.models?.loaded ?? 0}/{status?.models?.installed ?? 0} loaded
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {Object.entries(core?.modules || {}).map(([name, m]) => (
+              <div key={name} className="gj-card-muted p-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--gj-text)]">
+                    {name}
+                  </div>
+                  <div className="text-[11px] text-[var(--gj-text-muted)] truncate">
+                    {m.message}
+                  </div>
                 </div>
+                <span
+                  className={`gj-pill shrink-0 ${
+                    m.status === "active"
+                      ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]"
+                      : m.status === "degraded" || m.status === "error"
+                      ? "bg-[var(--gj-amber-soft)] text-[var(--gj-amber)]"
+                      : "bg-[var(--gj-surface)] text-[var(--gj-text-muted)] border border-[var(--gj-border)]"
+                  }`}
+                >
+                  {m.status}
+                </span>
               </div>
             ))}
           </div>
-        )}
-      </Card>
 
-      {/* Consent Modal for Monitoring Start */}
-      <Dialog
-        isOpen={isConsentOpen}
-        onClose={() => setIsConsentOpen(false)}
-        title="Authorize Capture & Defense Sentinel"
-        description="Review privacy boundaries and choose the display or window source to inspect."
-        footer={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => setIsConsentOpen(false)}
+          <div className="pt-2 border-t border-[var(--gj-border)] flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--gj-text-muted)]">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-3.5 h-3.5" />
+              <span>
+                RSS {status?.resources?.process_rss_mb ?? 0} MB • Device: {status?.resources?.device ?? "cpu"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-[var(--gj-emerald)]" />
+              <span>
+                {status?.privacy?.dpapi_active ? "DPAPI Vault Active" : "Local Vault Active"} • Max Temp{" "}
+                {Math.round((status?.privacy?.max_retention_seconds ?? 900) / 60)}m
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="gj-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-[var(--gj-crimson)]" />
+              Recent Feed ({alerts.length})
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate("/vault")}
+              className="text-xs font-semibold text-[var(--gj-crimson)] hover:underline cursor-pointer"
             >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={isActionLoading}
-              onClick={handleStartCapture}
-              leftIcon={<Play className="w-3.5 h-3.5 fill-current" />}
-            >
-              Confirm & Engage Shield
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-[#E4E7EC] text-xs font-sans text-[#667085] leading-relaxed">
-            <span className="text-[#17191D] font-bold flex items-center gap-1.5 mb-1">
-              <Lock className="w-3.5 h-3.5 text-[#C52B3A]" />
-              Zero-Cloud Privacy Guarantee:
-            </span>
-            Genjutsu captures screen frames and Windows WASAPI speaker loopback audio purely on-device. Diagnostic artifacts expire from memory and disk within 15 minutes. No media or telemetry is ever transmitted externally.
+              Open Vault
+            </button>
           </div>
 
-          <Select
-            label="Capture Target (Display / Application Window)"
-            description="Select which application or desktop screen the Sentinel should monitor."
-            value={selectedSourceId}
-            onChange={(e) => setSelectedSourceId(e.target.value)}
-            options={sources.map((s) => ({
-              value: s.id,
-              label: `${s.name}${s.width ? ` (${s.width}x${s.height})` : ""}`,
-            }))}
-          />
+          {alerts.length === 0 ? (
+            <div className="gj-card-muted p-6 text-center text-xs text-[var(--gj-text-muted)]">
+              No triggered alerts yet. Use Vision, Echo, Cadence, Sentinel, or Sense to inspect inputs safely.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-[340px] overflow-y-auto gj-scroll-thin pr-1">
+              {alerts.slice(0, 8).map((a, idx) => (
+                <div key={idx} className="gj-card-muted p-3 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--gj-text)] truncate">{a.title}</span>
+                    <span className="gj-pill bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)]">
+                      {a.severity}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--gj-text-secondary)] line-clamp-2">{a.message}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-      </Dialog>
+      </div>
     </div>
   );
 };
+
+export default DashboardPage;

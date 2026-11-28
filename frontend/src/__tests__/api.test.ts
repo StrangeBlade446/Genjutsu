@@ -11,6 +11,11 @@ import {
   updateSettings,
   clearTemp,
   clearEvents,
+  startScopedMonitor,
+  enrollCadence,
+  analyzeSenseText,
+  fetchShieldIncidents,
+  purgeVault,
 } from "../services/api";
 
 describe("Trustwire API Services", () => {
@@ -169,5 +174,54 @@ describe("Trustwire API Services", () => {
 
     await clearEvents();
     expect(mockFetch).toHaveBeenCalledWith("/api/privacy/clear-events", { method: "POST" });
+  });
+
+  it("startScopedMonitor posts scope and mic flags", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, scope: "analysis_only" }),
+    });
+    globalThis.fetch = mockFetch;
+
+    const res = await startScopedMonitor({
+      sourceId: "window:12",
+      scope: "analysis_only",
+      includeMic: false,
+      enableMonitoring: true,
+    });
+    expect(res.scope).toBe("analysis_only");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/monitor/start",
+      expect.objectContaining({ method: "POST" })
+    );
+  });
+
+  it("Cadence, Sense, Shield, and Vault V2 clients hit expected routes", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true, incidents: [], deleted: {} }),
+    });
+    globalThis.fetch = mockFetch;
+
+    await enrollCadence(true, [{ key_events: [], mouse_events: [] }]);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/cadence/enroll",
+      expect.objectContaining({ method: "POST" })
+    );
+
+    await analyzeSenseText("Urgent wire", "protected_communication");
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/sense/analyze",
+      expect.objectContaining({ method: "POST" })
+    );
+
+    await fetchShieldIncidents(25);
+    expect(mockFetch).toHaveBeenCalledWith("/api/shield/incidents?limit=25");
+
+    await purgeVault(true, false);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "/api/vault/purge",
+      expect.objectContaining({ method: "POST" })
+    );
   });
 });

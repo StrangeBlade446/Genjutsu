@@ -3,10 +3,12 @@ import { AlertItem, SystemStatus } from "./api";
 export type WSEvent =
   | { type: "hello"; status: SystemStatus }
   | { type: "alert"; alert: AlertItem }
-  | { type: "video_status"; fusion: any; ts: number }
-  | { type: "audio_status"; fusion: any; ts: number }
+  | { type: "video_status"; fusion: any; scope?: string; alerts_suppressed?: boolean; ts: number }
+  | { type: "audio_status"; fusion: any; channel?: string; waveform_bins?: number[]; scope?: string; alerts_suppressed?: boolean; ts: number }
   | { type: "transcript"; text: string; financial: any; ts: number }
-  | { type: "monitor"; snapshot: any };
+  | { type: "monitor"; snapshot: any }
+  | { type: "core_event"; event: any }
+  | { type: "core_emergency_stop"; monitoring_enabled: boolean; stopped_at: number };
 
 type Listener = (event: WSEvent) => void;
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { CircularNav } from "./components/CircularNav";
 import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
@@ -14,17 +14,29 @@ const LandingPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import("./pages/DashboardPage").then((m) => ({ default: m.DashboardPage }))
 );
-const LiveMonitorPage = lazy(() =>
-  import("./pages/LiveMonitorPage").then((m) => ({ default: m.LiveMonitorPage }))
+const VisionPage = lazy(() =>
+  import("./pages/VisionPage").then((m) => ({ default: m.VisionPage }))
 );
-const ForensicLabPage = lazy(() =>
-  import("./pages/ForensicLabPage").then((m) => ({ default: m.ForensicLabPage }))
+const EchoPage = lazy(() =>
+  import("./pages/EchoPage").then((m) => ({ default: m.EchoPage }))
 );
-const FraudMatrixPage = lazy(() =>
-  import("./pages/FraudMatrixPage").then((m) => ({ default: m.FraudMatrixPage }))
+const CadencePage = lazy(() =>
+  import("./pages/CadencePage").then((m) => ({ default: m.CadencePage }))
 );
-const HistoryPage = lazy(() =>
-  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage }))
+const SensePage = lazy(() =>
+  import("./pages/SensePage").then((m) => ({ default: m.SensePage }))
+);
+const SentinelPage = lazy(() =>
+  import("./pages/SentinelPage").then((m) => ({ default: m.SentinelPage }))
+);
+const ShieldPage = lazy(() =>
+  import("./pages/ShieldPage").then((m) => ({ default: m.ShieldPage }))
+);
+const VaultPage = lazy(() =>
+  import("./pages/VaultPage").then((m) => ({ default: m.VaultPage }))
+);
+const ScopePage = lazy(() =>
+  import("./pages/ScopePage").then((m) => ({ default: m.ScopePage }))
 );
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
@@ -32,6 +44,22 @@ const SettingsPage = lazy(() =>
 
 const AppContent: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isLanding = location.pathname === "/";
+
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem("genjutsu_theme");
+    return saved === "dark" ? "dark" : "light";
+  });
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next = prev === "light" ? "dark" : "light";
+      localStorage.setItem("genjutsu_theme", next);
+      return next;
+    });
+  };
+
   const [hasCalibrated, setHasCalibrated] = useState<boolean>(() => {
     return sessionStorage.getItem("genjutsu_calibrated") === "true";
   });
@@ -40,9 +68,10 @@ const AppContent: React.FC = () => {
   const {
     status,
     alerts,
-    transcripts,
     videoFusion,
     audioFusion,
+    waveformBins,
+    audioChannel,
     isConnected,
     activeAlertToast,
     dismissToast,
@@ -83,7 +112,12 @@ const AppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#0d0204] text-white flex relative selection:bg-[#C52B3A] selection:text-white font-sans">
+    <div
+      data-gj-theme={theme}
+      className={`min-h-screen flex relative selection:bg-[#C52B3A] selection:text-white font-sans ${
+        isLanding ? "bg-[#0d0204] text-white" : "gj-workspace"
+      }`}
+    >
       {/* 1. CINEMATIC EYE CALIBRATION LOADER (1.5s DURATION) */}
       {!hasCalibrated && (
         <GenjutsuEyeLoader
@@ -102,7 +136,7 @@ const AppContent: React.FC = () => {
         />
       )}
 
-      {/* 3. PERMANENT LEFT SIDEBAR (TOP NAVBAR REMOVED) */}
+      {/* 3. PERMANENT LEFT SIDEBAR */}
       <Sidebar
         status={status}
         isConnected={isConnected}
@@ -113,7 +147,7 @@ const AppContent: React.FC = () => {
         onNavigateWithEye={handleNavigateWithEye}
       />
 
-      {/* 4. EXPANDABLE CIRCULAR NAVIGATION (MOTION + GSAP RADIAL ANIMATION) */}
+      {/* 4. EXPANDABLE CIRCULAR NAVIGATION */}
       <CircularNav
         onNavigateWithEye={handleNavigateWithEye}
         isConnected={isConnected}
@@ -126,7 +160,7 @@ const AppContent: React.FC = () => {
         soundEnabled={!Boolean(status?.alerts_mute)}
       />
 
-      {/* 4. MAIN ROUTED APPLICATION CONTENT AREA (PADDED FOR CIRCULAR SIDEBAR) */}
+      {/* MAIN ROUTED APPLICATION CONTENT */}
       <div className="flex-1 md:pl-20 flex flex-col min-h-screen w-full">
         <main
           role="main"
@@ -134,14 +168,14 @@ const AppContent: React.FC = () => {
         >
           <Suspense
             fallback={
-              <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#AEB8C3] font-mono text-xs gap-3">
-                <div className="w-8 h-8 rounded-full border-2 border-[#3a060c] border-t-[#C52B3A] animate-spin" />
+              <div className="flex flex-col items-center justify-center min-h-[50vh] text-[#667085] font-mono text-xs gap-3">
+                <div className="w-8 h-8 rounded-full border-2 border-[#E4E7EC] border-t-[#C52B3A] animate-spin" />
                 <span>Resolving neural topography...</span>
               </div>
             }
           >
             <Routes>
-              {/* Primary 3D Robot-to-Human Transformation Landing Page */}
+              {/* Protected Immutable Landing Page */}
               <Route
                 path="/"
                 element={
@@ -155,7 +189,7 @@ const AppContent: React.FC = () => {
                 }
               />
 
-              {/* Security Command Dashboard */}
+              {/* 1. Security Observatory */}
               <Route
                 path="/dashboard"
                 element={
@@ -172,16 +206,42 @@ const AppContent: React.FC = () => {
                 }
               />
 
-              {/* Live Sentinel HUD */}
+              {/* 2. Genjutsu Vision (+ legacy /monitor & /analyze aliases) */}
+              <Route
+                path="/vision"
+                element={
+                  <VisionPage
+                    status={status}
+                    sources={sources}
+                    videoFusion={videoFusion}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
+                  />
+                }
+              />
               <Route
                 path="/monitor"
                 element={
-                  <LiveMonitorPage
+                  <VisionPage
                     status={status}
-                    alerts={alerts}
-                    transcripts={transcripts}
+                    sources={sources}
                     videoFusion={videoFusion}
-                    audioFusion={audioFusion}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="/analyze"
+                element={
+                  <VisionPage
+                    status={status}
+                    sources={sources}
+                    videoFusion={videoFusion}
                     onRefresh={() => {
                       refreshStatus();
                       loadSources();
@@ -190,55 +250,93 @@ const AppContent: React.FC = () => {
                 }
               />
 
-              {/* Forensic Media Inspection Lab */}
-              <Route path="/analyze" element={<ForensicLabPage />} />
-
-              {/* Compounding Financial Fraud & Social Engineering Matrix */}
-              <Route path="/fraud-intel" element={<FraudMatrixPage />} />
-
-              {/* Immutable Incident History Log */}
+              {/* 3. Genjutsu Echo */}
               <Route
-                path="/history"
+                path="/echo"
                 element={
-                  <HistoryPage
-                    alerts={alerts}
+                  <EchoPage
+                    status={status}
+                    audioFusion={audioFusion}
+                    waveformBins={waveformBins}
+                    audioChannel={audioChannel}
                     onRefresh={refreshStatus}
                   />
                 }
               />
 
-              {/* Local Privacy & Device Governance */}
+              {/* 4. Genjutsu Cadence */}
+              <Route path="/cadence" element={<CadencePage />} />
+
+              {/* 5. Genjutsu Sense (+ legacy /fraud-intel alias) */}
+              <Route path="/sense" element={<SensePage />} />
+              <Route path="/fraud-intel" element={<SensePage />} />
+
+              {/* 6. Genjutsu Sentinel */}
+              <Route path="/sentinel" element={<SentinelPage />} />
+
+              {/* 7. Genjutsu Shield */}
+              <Route path="/shield" element={<ShieldPage />} />
+
+              {/* 8. Local Encrypted Vault (+ legacy /history alias) */}
+              <Route
+                path="/vault"
+                element={<VaultPage alerts={alerts} onRefresh={refreshStatus} />}
+              />
+              <Route
+                path="/history"
+                element={<VaultPage alerts={alerts} onRefresh={refreshStatus} />}
+              />
+
+              {/* 9. Source-Aware Monitoring Scope */}
+              <Route
+                path="/scope"
+                element={
+                  <ScopePage
+                    sources={sources}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
+                  />
+                }
+              />
+
+              {/* 10. Governance & Settings */}
               <Route
                 path="/settings"
                 element={
                   <SettingsPage
                     status={status}
                     onRefresh={refreshStatus}
+                    theme={theme}
+                    onToggleTheme={toggleTheme}
                   />
                 }
               />
 
               {/* Backward-compatibility redirects */}
-              <Route path="/privacy" element={<Navigate to="/settings" replace />} />
+              <Route path="/privacy" element={<Navigate to="/vault" replace />} />
               <Route path="/models" element={<Navigate to="/settings" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
         </main>
 
-        {/* Minimalist Clean Footer (No Daemon Notifications) */}
-        <footer className="w-full border-t border-[#E4E7EC] py-3.5 px-6 text-xs font-mono text-[#667085] flex flex-col sm:flex-row items-center justify-between gap-2 bg-white/60 relative z-10">
+        <footer
+          className={`w-full py-3.5 px-6 text-xs font-mono flex flex-col sm:flex-row items-center justify-between gap-2 relative z-10 border-t ${
+            isLanding
+              ? "border-[#E4E7EC] text-[#667085] bg-white/60"
+              : "border-[var(--gj-border)] text-[var(--gj-text-muted)] bg-[var(--gj-surface)]"
+          }`}
+        >
           <div className="flex items-center gap-3">
-            <span className="text-[#17191D] font-bold tracking-wide">
+            <span className={`font-bold tracking-wide ${isLanding ? "text-[#17191D]" : "text-[var(--gj-text)]"}`}>
               GENJUTSU
             </span>
-            <span className="text-[#AEB8C3]">•</span>
-            <span>BEYOND THE HUMAN INTERFACE</span>
+            <span>•</span>
+            <span>HUMAN TRUST FIREWALL</span>
           </div>
-
-          <div className="text-[11px] text-[#AEB8C3]">
-            AUTONOMOUS DECEPTION DEFENSE
-          </div>
+          <div className="text-[11px]">LOCAL-FIRST MULTIMODAL DECEPTION DEFENSE</div>
         </footer>
       </div>
     </div>

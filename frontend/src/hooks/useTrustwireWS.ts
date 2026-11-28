@@ -9,6 +9,9 @@ export function useTrustwireWS() {
   const [transcripts, setTranscripts] = useState<Array<{ text: string; financial: any; ts: number }>>([]);
   const [videoFusion, setVideoFusion] = useState<any>(null);
   const [audioFusion, setAudioFusion] = useState<any>(null);
+  const [waveformBins, setWaveformBins] = useState<number[]>([]);
+  const [audioChannel, setAudioChannel] = useState<string>("loopback");
+  const [coreEvents, setCoreEvents] = useState<any[]>([]);
   const [activeAlertToast, setActiveAlertToast] = useState<AlertItem | null>(null);
 
   const audioChimeRef = useRef<HTMLAudioElement | null>(null);
@@ -47,10 +50,20 @@ export function useTrustwireWS() {
         } : null);
       } else if (event.type === "audio_status") {
         setAudioFusion(event.fusion);
+        if (Array.isArray(event.waveform_bins)) {
+          setWaveformBins(event.waveform_bins);
+        }
+        if (event.channel) {
+          setAudioChannel(event.channel);
+        }
         setStatus((prev) => prev ? {
           ...prev,
           live_status: { ...prev.live_status, audio: event.fusion.label || "active" }
         } : null);
+      } else if (event.type === "core_event") {
+        setCoreEvents((prev) => [event.event, ...prev.slice(0, 49)]);
+      } else if (event.type === "core_emergency_stop") {
+        refresh();
       } else if (event.type === "transcript") {
         if (event.text) {
           setTranscripts((prev) => [
@@ -77,6 +90,9 @@ export function useTrustwireWS() {
     transcripts,
     videoFusion,
     audioFusion,
+    waveformBins,
+    audioChannel,
+    coreEvents,
     isConnected,
     activeAlertToast,
     dismissToast,

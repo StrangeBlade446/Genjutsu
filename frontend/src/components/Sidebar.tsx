@@ -4,10 +4,14 @@ import { motion, AnimatePresence } from "motion/react";
 import {
   Sparkles,
   LayoutDashboard,
-  Radio,
-  FileSearch,
-  Zap,
-  History,
+  Eye,
+  AudioWaveform,
+  Keyboard,
+  MessageSquareWarning,
+  Laptop,
+  ShieldCheck,
+  Lock,
+  SlidersHorizontal,
   Settings as SettingsIcon,
   Volume2,
   VolumeX,
@@ -35,12 +39,16 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", label: "Cybernetic Portal", sub: "Augmented Self Hero", icon: Sparkles },
-  { to: "/dashboard", label: "Security Command", sub: "Threat & Shield Telemetry", icon: LayoutDashboard },
-  { to: "/monitor", label: "Live Sentinel HUD", sub: "Realtime Deepfake Detector", icon: Radio },
-  { to: "/analyze", label: "Forensic Media Lab", sub: "Audio & Video Forensics", icon: FileSearch },
-  { to: "/fraud-intel", label: "Scam Coercion Matrix", sub: "NLP Extortion Taxonomy", icon: Zap },
-  { to: "/history", label: "Incident History", sub: "Audit Log & Incidents", icon: History },
-  { to: "/settings", label: "Settings & Privacy", sub: "Device Governance", icon: SettingsIcon },
+  { to: "/dashboard", label: "Observatory", sub: "8-Module Trust Overview", icon: LayoutDashboard },
+  { to: "/vision", label: "Genjutsu Vision", sub: "Screen & Video Integrity", icon: Eye },
+  { to: "/echo", label: "Genjutsu Echo", sub: "Voice, Mic & Deepfake", icon: AudioWaveform },
+  { to: "/cadence", label: "Genjutsu Cadence", sub: "Keystroke & Mouse Habit", icon: Keyboard },
+  { to: "/sense", label: "Genjutsu Sense", sub: "Scam & Coercion Intel", icon: MessageSquareWarning },
+  { to: "/sentinel", label: "Genjutsu Sentinel", sub: "Windows Logons & Host", icon: Laptop },
+  { to: "/shield", label: "Genjutsu Shield", sub: "4-Domain Correlated Risk", icon: ShieldCheck },
+  { to: "/vault", label: "Local Vault", sub: "DPAPI Storage & Reports", icon: Lock },
+  { to: "/scope", label: "Monitoring Scope", sub: "Protected / Analysis / Ignored", icon: SlidersHorizontal },
+  { to: "/settings", label: "Governance", sub: "Models, Theme & Privacy", icon: SettingsIcon },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -135,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Center: Navigation Circles */}
-        <nav className="flex flex-col items-center gap-3.5 my-auto" aria-label="Feature Circles Navigation">
+        <nav className="flex flex-col items-center gap-2 my-auto overflow-y-auto gj-scroll-thin px-2 py-1" aria-label="Feature Circles Navigation">
           {NAV_ITEMS.map((item, idx) => {
             const Icon = item.icon;
             const isActive =

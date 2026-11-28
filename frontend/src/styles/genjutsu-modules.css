@@ -1,0 +1,100 @@
+/* Isolated Genjutsu V2 Internal Workspace Styling
+   Note: Intentionally separate from globals.css so the protected LandingPage
+   and 3D canvases remain 100% unchanged from baseline. */
+
+:root {
+  --gj-bg: #f8f9fa;
+  --gj-bg-alt: #f1f3f6;
+  --gj-surface: #ffffff;
+  --gj-surface-muted: #f4f6f9;
+  --gj-border: #e4e7ec;
+  --gj-border-strong: #d0d5dd;
+  --gj-text: #17191d;
+  --gj-text-secondary: #475467;
+  --gj-text-muted: #667085;
+  --gj-crimson: #c52b3a;
+  --gj-crimson-soft: rgba(197, 43, 58, 0.08);
+  --gj-emerald: #0f9d6e;
+  --gj-emerald-soft: rgba(15, 157, 110, 0.1);
+  --gj-amber: #c97a06;
+  --gj-amber-soft: rgba(201, 122, 6, 0.1);
+  --gj-indigo: #4f46e5;
+  --gj-indigo-soft: rgba(79, 70, 229, 0.09);
+  --gj-shadow: 0 10px 30px -12px rgba(23, 25, 29, 0.08), 0 2px 6px -1px rgba(23, 25, 29, 0.04);
+}
+
+[data-gj-theme="dark"] .gj-workspace {
+  --gj-bg: #0c0204;
+  --gj-bg-alt: #140306;
+  --gj-surface: #180407;
+  --gj-surface-muted: #22060b;
+  --gj-border: rgba(197, 43, 58, 0.28);
+  --gj-border-strong: rgba(255, 77, 94, 0.42);
+  --gj-text: #f8fafc;
+  --gj-text-secondary: #cbd5e1;
+  --gj-text-muted: #94a3b8;
+  --gj-crimson: #ff4d5e;
+  --gj-crimson-soft: rgba(197, 43, 58, 0.22);
+  --gj-emerald: #34d399;
+  --gj-emerald-soft: rgba(16, 185, 129, 0.16);
+  --gj-amber: #fbbf24;
+  --gj-amber-soft: rgba(245, 158, 11, 0.16);
+  --gj-indigo: #818cf8;
+  --gj-indigo-soft: rgba(99, 102, 241, 0.18);
+  --gj-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.65);
+}
+
+.gj-workspace {
+  background-color: var(--gj-bg);
+  color: var(--gj-text);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.gj-card {
+  background-color: var(--gj-surface);
+  border: 1px solid var(--gj-border);
+  border-radius: 1.25rem;
+  box-shadow: var(--gj-shadow);
+  color: var(--gj-text);
+}
+
+.gj-card-muted {
+  background-color: var(--gj-surface-muted);
+  border: 1px solid var(--gj-border);
+  border-radius: 1rem;
+  color: var(--gj-text);
+}
+
+.gj-input {
+  background-color: var(--gj-surface);
+  border: 1px solid var(--gj-border-strong);
+  color: var(--gj-text);
+  border-radius: 0.75rem;
+}
+
+.gj-input:focus {
+  outline: none;
+  border-color: var(--gj-crimson);
+  box-shadow: 0 0 0 3px var(--gj-crimson-soft);
+}
+
+.gj-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-family: "JetBrains Mono", "IBM Plex Mono", monospace;
+}
+
+.gj-scroll-thin::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.gj-scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(197, 43, 58, 0.35);
+  border-radius: 9999px;
+}
