@@ -113,7 +113,7 @@ export const AlertToastOverlay: React.FC<AlertToastOverlayProps> = ({
                 )}
               </div>
               <div>
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)] flex items-center gap-1.5">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)] flex items-center gap-1.5">
                   <ShieldAlert className="w-3 h-3 text-[var(--gj-crimson)]" aria-hidden="true" />
                   <span>{alert.kind} Alert</span>
                   <span>•</span>

@@ -165,7 +165,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <ModuleHeader
         eyebrow="Security Observatory"
         title="Operational Trust Console"
-        subtitle="Real-time posture across screen & call integrity, operator behavioral cadence, Windows session logs, and DPAPI local evidence."
+        subtitle="Real-time integrity across screen, call audio, behavioral cadence, and Windows host telemetry."
         monitoringActive={isCaptureRunning || monitoringEnabled}
         onEmergencyStop={handleEmergencyStop}
         badge={

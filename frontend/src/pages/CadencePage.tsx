@@ -176,8 +176,8 @@ export const CadencePage: React.FC = () => {
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module C • Genjutsu Cadence"
-        title="Behavioral Biometrics & Physical Habit Lab"
-        subtitle="Consented keystroke timing and pointer kinematics stored DPAPI-encrypted in Vault. Zero typed letters, passwords, or OTPs are ever recorded."
+        title="Behavioral Cadence"
+        subtitle="Consented keystroke timing and pointer kinematics stored DPAPI-encrypted. Zero characters or passwords recorded."
         badge={
           <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
             <Lock className="w-3 h-3" aria-hidden="true" />

@@ -69,8 +69,8 @@ export const VaultPage: React.FC<VaultPageProps> = ({ alerts = [], onRefresh }) 
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module G • Encrypted Local Vault"
-        title="DPAPI Evidence Ledger & Retention Control"
-        subtitle="Manage Windows DPAPI-encrypted enrollments, user-approved flagged evidence, JSON/Markdown audit exports, and permanent SQLite VACUUM deletion."
+        title="Encrypted Vault"
+        subtitle="Manage DPAPI-encrypted enrollments, flagged evidence, audit exports, and SQLite VACUUM deletion."
         badge={
           <span
             className={`gj-pill ${

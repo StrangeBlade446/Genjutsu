@@ -55,8 +55,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Governance & Models"
-        title="Privacy, Neural Detectors & Workspace Theme"
-        subtitle="Manage local AI weights, retention boundaries, alert behavior, and Obsidian Cybernetic / Porcelain Light workspace contrast."
+        title="System Settings"
+        subtitle="Configure local AI detectors, retention limits, alert behavior, and workspace theme."
         actions={
           onToggleTheme && (
             <button type="button" onClick={onToggleTheme} className="gj-btn-secondary">

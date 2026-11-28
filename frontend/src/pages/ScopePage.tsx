@@ -128,8 +128,8 @@ export const ScopePage: React.FC<ScopePageProps> = ({ sources = [], onRefresh })
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Source-Aware Permissions"
-        title="App Scope for On-Screen Audio & Video"
-        subtitle="Live capture defaults to OFF. Enroll specific displays, windows, or apps for on-screen video deepfakes, on-screen audio calls, or both."
+        title="Monitoring Scope"
+        subtitle="Live capture defaults to OFF. Enroll specific displays, windows, or apps for video or audio monitoring."
         actions={
           <button
             type="button"
@@ -368,7 +368,7 @@ export const ScopePage: React.FC<ScopePageProps> = ({ sources = [], onRefresh })
                     <div>
                       <span className="font-bold text-[var(--gj-text)] truncate">{pol.label}</span>
                       {pol.process_name && (
-                        <span className="ml-2 font-mono text-[10px] text-[var(--gj-text-muted)]">
+                        <span className="ml-2 font-mono text-xs text-[var(--gj-text-muted)]">
                           ({pol.process_name})
                         </span>
                       )}

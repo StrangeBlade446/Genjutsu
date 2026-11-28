@@ -51,7 +51,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         </div>
         {badge && (
           <span
-            className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border uppercase tracking-wider ${badgeClasses}`}
+            className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold border uppercase tracking-wider ${badgeClasses}`}
           >
             {badge}
           </span>

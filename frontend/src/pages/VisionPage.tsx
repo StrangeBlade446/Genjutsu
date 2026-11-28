@@ -118,8 +118,8 @@ export const VisionPage: React.FC<VisionPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module A • Genjutsu Vision"
-        title="Video Forensics & Live Screen HUD"
-        subtitle="Inspect uploaded video clips with playback preview or monitor scoped displays and app windows for face-swap manipulation."
+        title="Video Forensics"
+        subtitle="Inspect video clips or monitor scoped displays and app windows for face-swap manipulation."
         monitoringActive={isRunning}
         onEmergencyStop={async () => {
           await triggerEmergencyStop();
@@ -239,7 +239,7 @@ export const VisionPage: React.FC<VisionPageProps> = ({
                   <span>Verdict: {result.overall?.label}</span>
                 </div>
                 {result.media_sha256 && (
-                  <span className="font-mono text-[10px] text-[var(--gj-text-muted)]">
+                  <span className="font-mono text-xs text-[var(--gj-text-muted)]">
                     SHA-256: {result.media_sha256.slice(0, 12)}…
                   </span>
                 )}

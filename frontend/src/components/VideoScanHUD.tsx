@@ -54,7 +54,7 @@ export const VideoScanHUD: React.FC<VideoScanHUDProps> = ({
           <button
             type="button"
             onClick={() => setShowPatchGrid((v) => !v)}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-mono transition-colors border ${
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono transition-colors border ${
               showPatchGrid
                 ? "bg-[#17191D]/10 text-[#17191D] border-[#17191D]/20 font-semibold"
                 : "bg-[#F2F4F7] text-[#667085] border-[#E4E7EC]"
@@ -117,7 +117,7 @@ export const VideoScanHUD: React.FC<VideoScanHUDProps> = ({
               <div className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-[#17191D]" />
 
               {/* Header inside bounding box */}
-              <div className="flex items-center justify-between text-[9px] font-mono">
+              <div className="flex items-center justify-between text-[11px] font-mono">
                 <span className="text-[#17191D] font-bold flex items-center gap-1">
                   <Eye className="w-3 h-3 text-[#C52B3A]" />
                   ROI: 224x224
@@ -140,7 +140,7 @@ export const VideoScanHUD: React.FC<VideoScanHUDProps> = ({
               )}
 
               {/* Footer status inside box */}
-              <div className="flex items-center justify-between text-[9px] font-mono">
+              <div className="flex items-center justify-between text-[11px] font-mono">
                 <span className="text-[#667085]">1.0 FPS SAMPLING</span>
                 <span
                   className={

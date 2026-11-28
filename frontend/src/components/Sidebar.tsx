@@ -171,7 +171,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
                 {item.label}
               </div>
               <div
-                className={`text-[10px] leading-tight truncate ${
+                className={`text-[11px] leading-tight truncate ${
                   isActive ? "text-white/85" : "text-[#94A3B8]"
                 }`}
               >
@@ -195,7 +195,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
             className="pointer-events-none fixed left-[84px] z-50 whitespace-nowrap bg-[#1a0407] border border-[#4a070d] rounded-xl px-3 py-1.5 shadow-2xl"
           >
             <div className="text-xs font-bold text-white">{item.label}</div>
-            <div className="text-[10px] text-[#AEB8C3]">{item.sub}</div>
+            <div className="text-[11px] text-[#AEB8C3]">{item.sub}</div>
           </div>
         )}
       </div>
@@ -267,7 +267,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
                 <span className="text-sm font-black tracking-wider text-white truncate">
                   GENJUTSU
                 </span>
-                <span className="text-[10px] font-mono text-[#FF4D5E] tracking-widest truncate">
+                <span className="text-[11px] font-mono text-[#FF4D5E] tracking-widest truncate">
                   TRUST FIREWALL
                 </span>
               </div>
@@ -316,7 +316,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
         >
           <div className="space-y-1.5">
             {showLabels && (
-              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+              <div className="px-2 text-[11px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
                 Core Modules
               </div>
             )}
@@ -325,7 +325,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
 
           <div className="border-t border-[#2d050a] pt-2.5 space-y-1.5">
             {showLabels && (
-              <div className="px-2 text-[10px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
+              <div className="px-2 text-[11px] font-mono uppercase tracking-[0.16em] text-[#94A3B8]">
                 Scope &amp; Vault
               </div>
             )}
@@ -416,7 +416,7 @@ const SidebarInner: React.FC<SidebarProps> = ({
               aria-hidden="true"
             />
             {showLabels && (
-              <span className="text-[10px] font-mono text-[#94A3B8] truncate">
+              <span className="text-[11px] font-mono text-[#94A3B8] truncate">
                 {isMonitoring ? "CAPTURE ACTIVE" : "STANDBY (SAFE)"}
               </span>
             )}

@@ -49,8 +49,8 @@ export const ShieldPage: React.FC = () => {
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module F • Genjutsu Shield"
-        title="Cross-Module Evidence Correlation & Triage"
-        subtitle="Three independent risk tracks (Media, Behavioral, Windows Host) correlated without blind averaging. Review evidence explanations and apply reversible operator actions."
+        title="Shield Correlation"
+        subtitle="Correlates Media, Behavioral, and Windows Host risk tracks with reversible operator actions."
         actions={
           <button type="button" onClick={load} className="gj-btn-secondary">
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -172,7 +172,7 @@ export const ShieldPage: React.FC = () => {
               </div>
 
               <div className="space-y-1">
-                <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                <div className="font-mono uppercase text-xs tracking-wider text-[var(--gj-text-muted)]">
                   Correlation Explanation
                 </div>
                 <p className="text-sm text-[var(--gj-text-secondary)] leading-relaxed">
@@ -182,12 +182,12 @@ export const ShieldPage: React.FC = () => {
 
               {(selectedIncident.evidence || []).length > 0 && (
                 <div className="space-y-2">
-                  <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                  <div className="font-mono uppercase text-xs tracking-wider text-[var(--gj-text-muted)]">
                     Supporting Signals
                   </div>
                   <div className="space-y-1.5">
                     {selectedIncident.evidence.map((ev: any, idx: number) => (
-                      <div key={idx} className="gj-card-muted p-2.5 font-mono text-[11px]">
+                      <div key={idx} className="gj-card-muted p-2.5 font-mono text-xs">
                         {JSON.stringify(ev)}
                       </div>
                     ))}
@@ -197,7 +197,7 @@ export const ShieldPage: React.FC = () => {
 
               {(selectedIncident.recommended_actions || []).length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="font-mono uppercase text-[10px] tracking-wider text-[var(--gj-text-muted)]">
+                  <div className="font-mono uppercase text-xs tracking-wider text-[var(--gj-text-muted)]">
                     Recommended Operator Steps
                   </div>
                   <ul className="list-disc pl-4 space-y-1 text-[var(--gj-text-secondary)]">

@@ -147,8 +147,8 @@ export const EchoPage: React.FC<EchoPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module B • Genjutsu Echo"
-        title="On-Screen Audio Calls & Speech Forensics"
-        subtitle="Inspect acoustic waveforms, monitor live deepfake voice calls (WASAPI loopback + optional microphone), or review uploaded recordings with local Whisper transcription."
+        title="Audio & Call Forensics"
+        subtitle="Analyze voice waveforms, live deepfake audio calls (WASAPI + mic), and local Whisper transcripts."
         monitoringActive={isRunning}
         onEmergencyStop={async () => {
           await triggerEmergencyStop();

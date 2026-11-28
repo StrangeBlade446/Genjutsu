@@ -48,8 +48,8 @@ export const SentinelPage: React.FC = () => {
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module E • Genjutsu Sentinel"
-        title="Windows Host & Security Logon Telemetry"
-        subtitle="Read-only inspection of Windows Security Event Logs (4624, 4625, 4778, 4779, 1102), active process trees, network sockets, and Run/Startup persistence."
+        title="Windows Host Sentinel"
+        subtitle="Read-only inspection of Windows Security Event Logs (4624–1102), active processes, sockets, and startup entries."
         actions={
           <button
             type="button"

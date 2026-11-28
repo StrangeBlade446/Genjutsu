@@ -168,7 +168,7 @@ const CircularNavInner: React.FC<CircularNavProps> = ({
                   GENJUTSU RADIAL
                 </span>
               </div>
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#2e070c] text-[#FF4D5E] border border-[#4a070d] font-semibold">
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#2e070c] text-[#FF4D5E] border border-[#4a070d] font-semibold">
                 ACTIVE
               </span>
             </div>
@@ -215,7 +215,7 @@ const CircularNavInner: React.FC<CircularNavProps> = ({
                         {item.label}
                       </div>
                       <div
-                        className={`text-[10px] truncate ${
+                        className={`text-[11px] truncate ${
                           isActive ? "text-white/80" : "text-[#64748B]"
                         }`}
                       >
@@ -232,7 +232,7 @@ const CircularNavInner: React.FC<CircularNavProps> = ({
             </div>
 
             {/* Bottom Status strip */}
-            <div className="mt-3 pt-3 border-t border-[#3a060c] px-2 flex items-center justify-between text-[10px] font-mono text-[#AEB8C3]">
+            <div className="mt-3 pt-3 border-t border-[#3a060c] px-2 flex items-center justify-between text-[11px] font-mono text-[#AEB8C3]">
               <div className="flex items-center gap-1.5">
                 <CircleDot className="w-2.5 h-2.5 text-[#10B981]" />
                 <span>NEURAL ENGINE ACTIVE</span>
