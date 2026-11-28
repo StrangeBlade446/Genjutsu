@@ -37,6 +37,7 @@ import {
   triggerEmergencyStop,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 import {
   resolveBehavioralPosture,
   resolveDevicePosture,
@@ -286,15 +287,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs font-medium text-[var(--gj-crimson)] flex items-center gap-2"
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorNotice
+        error={error}
+        onRetry={() => {
+          onRefresh();
+          loadObservatory();
+        }}
+        onDismiss={() => setError(null)}
+      />
 
       {/* Operational Posture Strip: Live Status, Readiness, Next Action, & Scoped Capture */}
       <section aria-label="Operational Posture and Scoped Capture" className="gj-hud-panel p-5 space-y-4">

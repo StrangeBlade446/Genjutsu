@@ -27,6 +27,7 @@ import {
   upsertSourcePolicy,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 import { toneClasses, ReadinessTone } from "../utils/securityReadiness";
 
 export interface PolicyEffectiveState {
@@ -271,15 +272,7 @@ export const ScopePage: React.FC<ScopePageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] flex items-center gap-2"
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorNotice error={error} onRetry={load} onDismiss={() => setError(null)} />
 
       {statusMsg && (
         <div role="status" className="gj-card p-3.5 border-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)] text-xs font-semibold">

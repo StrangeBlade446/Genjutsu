@@ -17,6 +17,7 @@ import {
   verifyCadence,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 
 export function mapPhysicalKeyClass(
   code: string,
@@ -298,15 +299,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs font-medium text-[var(--gj-crimson)] flex items-center gap-2"
-        >
-          <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{error}</span>
-        </div>
-      )}
+      <ErrorNotice error={error} onDismiss={() => setError(null)} />
 
       {/* 1. Explicit Consent & Non-Punitive Guarantee */}
       <section aria-label="Enrollment Consent" className="gj-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

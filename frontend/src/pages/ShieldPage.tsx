@@ -17,6 +17,7 @@ import {
   sendIncidentFeedback,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 import {
   resolveBehavioralPosture,
   resolveDevicePosture,
@@ -169,20 +170,7 @@ export const ShieldPage: React.FC<ShieldPageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] flex items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={load} className="gj-btn-secondary">
-            Retry
-          </button>
-        </div>
-      )}
+      <ErrorNotice error={error} onRetry={load} onDismiss={() => setError(null)} />
 
       {/* Three Independent Domain Posture Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

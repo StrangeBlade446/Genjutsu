@@ -21,6 +21,7 @@ import {
   purgeVault,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 
 export function formatVaultTimestamp(ts?: number | string | null): string {
   if (!ts) return "—";
@@ -207,21 +208,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] flex items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={loadVault} className="gj-btn-secondary">
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Retry</span>
-          </button>
-        </div>
-      )}
+      <ErrorNotice error={error} onRetry={loadVault} onDismiss={() => setError(null)} />
 
       {statusMsg && (
         <div role="status" className="gj-card p-3.5 border-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)] text-xs font-semibold flex items-center justify-between gap-2">

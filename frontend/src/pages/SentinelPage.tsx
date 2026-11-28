@@ -22,6 +22,7 @@ import {
   fetchSentinelPersistence,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
+import { ErrorNotice } from "../components/ErrorNotice";
 
 type Tab = "logons" | "processes" | "network" | "persistence";
 
@@ -260,21 +261,7 @@ export const SentinelPage: React.FC<SentinelPageProps> = ({
         }
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="gj-card p-3.5 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-xs text-[var(--gj-crimson)] flex flex-wrap items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={refresh} className="gj-btn-secondary">
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Retry</span>
-          </button>
-        </div>
-      )}
+      <ErrorNotice error={error} onRetry={refresh} onDismiss={() => setError(null)} />
 
       {/* Degraded / Privilege Honesty Banner */}
       {logons && logons.available === false && (

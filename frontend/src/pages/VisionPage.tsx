@@ -380,10 +380,10 @@ export const VisionPage: React.FC<VisionPageProps> = ({
             >
               <Upload className="w-7 h-7 mx-auto mb-2.5 text-[var(--gj-crimson)]" aria-hidden="true" />
               <div className="text-sm font-bold text-[var(--gj-text)]">
-                Drop a video clip or select a file for forensic inspection
+                No video selected
               </div>
               <p className="text-xs text-[var(--gj-text-secondary)] mt-1 max-w-lg mx-auto leading-relaxed">
-                Supported formats: MP4, WEBM, MOV, MKV. Runs multi-face Haar crop, ViT Deepfake v2, and temporal consistency locally; temporary uploads are deleted immediately after inspection.
+                Choose a supported video file (MP4, WEBM, MOV, MKV) to begin local analysis. Runs multi-face Haar crop, ViT Deepfake v2, and temporal consistency locally; temporary uploads are deleted immediately after inspection.
               </p>
               <div className="mt-4">
                 <button
