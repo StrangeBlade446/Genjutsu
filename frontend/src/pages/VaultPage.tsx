@@ -147,7 +147,6 @@ export const VaultPage: React.FC<VaultPageProps> = ({ alerts = [], onRefresh }) 
               <option value="">All Modules</option>
               <option value="vision">Vision</option>
               <option value="echo">Echo</option>
-              <option value="sense">Sense</option>
             </select>
           </div>
 

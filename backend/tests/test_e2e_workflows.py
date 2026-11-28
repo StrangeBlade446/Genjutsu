@@ -79,17 +79,24 @@ def test_complete_genjutsu_v2_end_to_end_workflows(tmp_path: Path) -> None:
         patch("backend.capture.monitor.MonitorController.stop", return_value={"ok": True}),
         TestClient(app) as client,
     ):
-        # 1. Health + 8-module Observatory + Default-OFF monitoring
+        # 1. Health + 7-module Observatory + Default-OFF monitoring
         assert client.get("/api/health").json()["ok"] is True
         core = client.get("/api/core/status").json()
-        assert len(core["modules"]) == 8
+        assert len(core["modules"]) == 7
         assert core["monitoring_enabled"] is False
 
-        # 2. Scope onboarding: Assign Protected Call vs Analysis Only + Blocked when OFF
+        # 2. Scope onboarding: Assign Protected Call (audio+video) vs Analysis Only + Blocked when OFF
         assert client.post("/api/monitor/start", json={"source_id": "window:zoom", "acknowledged": True}).status_code == 403
         assert client.post(
             "/api/monitor/start",
-            json={"source_id": "window:edge", "acknowledged": True, "scope": "analysis_only", "enable_monitoring": True},
+            json={
+                "source_id": "window:edge",
+                "acknowledged": True,
+                "scope": "analysis_only",
+                "video_capture_allowed": True,
+                "audio_capture_allowed": True,
+                "enable_monitoring": True,
+            },
         ).status_code == 200
         assert client.post("/api/monitor/stop").status_code == 200
 
@@ -125,17 +132,7 @@ def test_complete_genjutsu_v2_end_to_end_workflows(tmp_path: Path) -> None:
         assert "identity" in sent
         assert "logons" in sent
 
-        # 7. Sense contextual scam detection -> Shield correlation & incident triage
-        sense_res = client.post(
-            "/api/sense/analyze",
-            json={
-                "text": "Keep this confidential! Urgent IRS wire transfer and read your OTP code immediately.",
-                "source_scope": "protected_communication",
-            },
-        ).json()
-        assert sense_res["alert"] is True
-
-        # Trigger cross-domain Vision+Sense protected incident cleanly via Core bus
+        # 7. Shield cross-domain Vision+Echo correlation & incident triage
         app.state.hub.bus.publish(
             CoreEvent(
                 topic="vision.frame_evaluated",
@@ -147,11 +144,11 @@ def test_complete_genjutsu_v2_end_to_end_workflows(tmp_path: Path) -> None:
         )
         app.state.hub.bus.publish(
             CoreEvent(
-                topic="sense.text_analyzed",
-                module="sense",
+                topic="echo.audio_evaluated",
+                module="echo",
                 source_id="window:zoom",
                 source_scope="protected_communication",
-                payload={"alert": True, "severity": "high", "interaction_risk": 0.88, "categories": ["urgency", "otp"]},
+                payload={"label": "concerning_evidence", "score": 0.88},
             )
         )
         incidents = client.get("/api/shield/incidents").json()["incidents"]

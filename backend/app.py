@@ -20,8 +20,8 @@ from pydantic import BaseModel, Field
 from backend.alerts.cooldowns import AlertGate, AlertRecord
 from backend.api.cadence_routes import build_cadence_router
 from backend.api.core_vault_routes import build_core_vault_router
-from backend.api.sense_shield_routes import build_sense_shield_router
 from backend.api.sentinel_routes import build_sentinel_router
+from backend.api.shield_routes import build_shield_router
 from backend.capture.monitor import MonitorController
 from backend.config import ROOT, Settings, load_settings
 from backend.core import (
@@ -48,6 +48,8 @@ class StartMonitorBody(BaseModel):
     source_id: str
     acknowledged: bool = False
     scope: str | None = None
+    video_capture_allowed: bool = True
+    audio_capture_allowed: bool = True
     include_mic: bool = False
     enable_monitoring: bool = False
 
@@ -100,7 +102,6 @@ class Hub:
         self.clients: set[WebSocket] = set()
         self.monitor: MonitorController | None = None
         self.cadence = None
-        self.sense = None
         self.shield = None
         self.last_cadence_result: dict[str, Any] | None = None
         self.last_sentinel_summary: dict[str, Any] | None = None
@@ -175,6 +176,8 @@ class Hub:
         if not gate["allowed"]:
             if self.monitor and self.monitor.active:
                 self.monitor.stop()
+            return
+        if not gate.get("video_allowed", True):
             return
         now = time.time()
         if now - self._last_video_infer < 2.5:
@@ -258,6 +261,8 @@ class Hub:
             require_mic=(channel == "mic"),
         )
         if not gate["allowed"]:
+            return
+        if not gate.get("audio_allowed", True):
             return
         if is_silence(wave):
             return
@@ -488,6 +493,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 scope=body.scope,
                 process_name=chosen.get("process_name"),
                 window_title=chosen.get("title"),
+                video_capture_allowed=body.video_capture_allowed,
+                audio_capture_allowed=body.audio_capture_allowed,
                 mic_capture_allowed=body.include_mic,
             )
         if body.enable_monitoring:
@@ -647,7 +654,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(build_core_vault_router(hub))
     app.include_router(build_cadence_router(hub))
     app.include_router(build_sentinel_router(hub))
-    app.include_router(build_sense_shield_router(hub))
+    app.include_router(build_shield_router(hub))
 
     frontend_dist = ROOT / "frontend" / "dist"
     if frontend_dist.exists():

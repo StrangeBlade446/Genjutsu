@@ -1,4 +1,4 @@
-"""Cross-module correlation engine maintaining 4 independent risk domains."""
+"""Cross-module correlation engine maintaining 3 independent risk domains."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from backend.vault.store import VaultStore
 
 
 class ShieldCorrelator:
-    """Correlates independent Vision/Echo, Sense, Cadence, and Sentinel signals cleanly."""
+    """Correlates independent Vision/Echo, Cadence, and Sentinel signals cleanly."""
 
     def __init__(
         self,
@@ -27,22 +27,13 @@ class ShieldCorrelator:
         self._lock = threading.RLock()
         self._last_fired: dict[str, float] = {}
 
-        # Four strictly independent domains (never blindly averaged)
+        # Three strictly independent domains (never blindly averaged)
         self.media_risk: dict[str, Any] = {
             "score": 0.0,
             "status": "idle",
             "source_id": None,
             "source_scope": None,
             "signals": [],
-            "updated_at": None,
-        }
-        self.interaction_risk: dict[str, Any] = {
-            "score": 0.0,
-            "status": "idle",
-            "categories": [],
-            "source_id": None,
-            "source_scope": None,
-            "alerts_suppressed": False,
             "updated_at": None,
         }
         self.behavioral_consistency: dict[str, Any] = {
@@ -74,8 +65,6 @@ class ShieldCorrelator:
         with self._lock:
             if topic.startswith("vision.") or topic.startswith("echo."):
                 self._update_media_domain(event, payload, now)
-            elif topic.startswith("sense."):
-                self._update_interaction_domain(event, payload, now)
             elif topic.startswith("cadence."):
                 self._update_behavioral_domain(event, payload, now)
             elif topic.startswith("sentinel."):
@@ -124,34 +113,6 @@ class ShieldCorrelator:
             "source_id": event.source_id or self.media_risk.get("source_id"),
             "source_scope": event.source_scope or self.media_risk.get("source_scope"),
             "signals": signals[-10:],
-            "updated_at": now,
-        }
-
-    def _update_interaction_domain(
-        self, event: CoreEvent, payload: dict[str, Any], now: float
-    ) -> None:
-        score = float(payload.get("interaction_risk") or 0.0)
-        if score == 0.0 and payload.get("alert"):
-            score = 0.8 if payload.get("severity") == "high" else 0.62
-        suppressed = bool(
-            payload.get("alerts_suppressed")
-            or event.source_scope == SourceScope.ANALYSIS_ONLY.value
-        )
-        if suppressed:
-            status = "suppressed_analysis_only"
-        elif score >= 0.7:
-            status = "high"
-        elif score >= 0.45:
-            status = "advisory"
-        else:
-            status = "clear"
-        self.interaction_risk = {
-            "score": round(score, 3),
-            "status": status,
-            "categories": list(payload.get("categories") or []),
-            "source_id": event.source_id or "sense:text",
-            "source_scope": event.source_scope or SourceScope.PROTECTED_COMMUNICATION.value,
-            "alerts_suppressed": suppressed,
             "updated_at": now,
         }
 
@@ -255,52 +216,62 @@ class ShieldCorrelator:
             m_score = float(self.media_risk["score"])
             m_scope = self.media_risk.get("source_scope")
             m_src = self.media_risk.get("source_id")
-
-            i_score = float(self.interaction_risk["score"])
-            i_scope = self.interaction_risk.get("source_scope")
-            i_suppressed = bool(self.interaction_risk.get("alerts_suppressed"))
+            recent_mods = {
+                s.get("module")
+                for s in (self.media_risk.get("signals") or [])
+                if float(s.get("score") or 0) >= 0.55
+            }
 
             b_status = self.behavioral_consistency["status"]
             b_conf = self.behavioral_consistency.get("confidence")
-
             d_score = float(self.device_risk["score"])
 
-            # Rule 1: Protected communication + synthetic media + financial/scam pressure
+            # Rule 1: Dual synthetic Vision + Echo on a protected call
             if (
                 m_scope == SourceScope.PROTECTED_COMMUNICATION.value
-                and i_scope == SourceScope.PROTECTED_COMMUNICATION.value
-                and not i_suppressed
                 and m_score >= 0.55
-                and i_score >= 0.45
-                and self._can_emit("corr:impersonation_coercion", m_src)
+                and {"vision", "echo"}.issubset(recent_mods)
+                and self._can_emit("corr:dual_media_call", m_src)
             ):
                 created.append(
                     self._record_incident(
                         severity="critical",
-                        title="Potential impersonation & financial coercion on protected call",
+                        title="Dual audio + video synthetic manipulation on protected call",
                         source_id=m_src,
-                        domains={"mediaManipulationRisk": m_score, "interactionRisk": i_score},
+                        domains={"mediaManipulationRisk": m_score},
                         evidence=[
-                            {"domain": "media", "score": m_score, "detail": "Synthetic audio/video concern"},
-                            {
-                                "domain": "interaction",
-                                "score": i_score,
-                                "categories": self.interaction_risk.get("categories", []),
-                            },
+                            {"domain": "media", "modules": sorted(recent_mods), "score": m_score},
                         ],
                         explanation=(
-                            "Protected communication shows BOTH media manipulation signals and urgent "
-                            "transfer/credential pressure phrases. Stop and verify identity independently."
+                            "Both Vision and Echo flagged synthetic manipulation cues during a protected call."
                         ),
                         recommended_actions=[
-                            "End or pause the active call before executing any transfer.",
-                            "Call the person back at a previously known trusted phone number.",
-                            "Never share OTP codes or approve MFA prompts during an active call.",
+                            "Verify the caller independently on a known trusted phone number.",
                         ],
                     )
                 )
-
-            # Rule 2: Analysis-only synthetic media -> strictly informational notice, never scam panic
+            elif (
+                m_scope == SourceScope.PROTECTED_COMMUNICATION.value
+                and m_score >= 0.55
+                and self._can_emit(f"advisory:media_call:{m_src}", m_src)
+            ):
+                created.append(
+                    self._record_incident(
+                        severity="high",
+                        title="Synthetic media indicator on protected communication",
+                        source_id=m_src,
+                        domains={"mediaManipulationRisk": m_score},
+                        evidence=[
+                            {"domain": "media", "modules": sorted(recent_mods), "score": m_score},
+                        ],
+                        explanation=(
+                            "Live Vision/Echo inspection detected synthetic audio or visual indicators during this call."
+                        ),
+                        recommended_actions=[
+                            "Treat unverified live instructions cautiously and verify via secondary channel.",
+                        ],
+                    )
+                )
             elif (
                 m_scope == SourceScope.ANALYSIS_ONLY.value
                 and m_score >= 0.55
@@ -316,8 +287,7 @@ class ShieldCorrelator:
                             {"domain": "media", "scope": m_scope, "score": m_score},
                         ],
                         explanation=(
-                            "Media authenticity detectors noticed synthetic artifacts on an analysis-only source. "
-                            "Communication scam alarms remain suppressed by your scope policy."
+                            "Media authenticity detectors noticed synthetic artifacts on an analysis-only source."
                         ),
                         recommended_actions=[
                             "Inspect frame/segment breakdown in Vision or Echo if desired.",
@@ -325,7 +295,7 @@ class ShieldCorrelator:
                     )
                 )
 
-            # Rule 3: Sentinel remote/logon anomaly + Cadence behavioral shift
+            # Rule 2: Sentinel remote/logon anomaly + Cadence behavioral shift
             if (
                 d_score >= 0.35
                 and b_status == "anomalous_deviation"
@@ -355,41 +325,11 @@ class ShieldCorrelator:
                         ],
                         explanation=(
                             "Unusual Windows Security logon/remote activity coincided with a measurable shift "
-                            "from the enrolled keystroke/mouse baseline. Verify active session identity via independent 2FA."
+                            "from the enrolled keystroke/mouse baseline. Verify active session identity independently."
                         ),
                         recommended_actions=[
                             "Inspect recent Windows logon types & remote IPs in Sentinel.",
                             "Confirm physical keyboard user vs remote session holder before sensitive actions.",
-                            "Rotate credentials or lock workstation manually if an unknown RDP session is present.",
-                        ],
-                    )
-                )
-
-            # Rule 4: Strong Sense coercion / scam alert on protected communication
-            elif (
-                not i_suppressed
-                and i_scope == SourceScope.PROTECTED_COMMUNICATION.value
-                and i_score >= 0.50
-                and self._can_emit("sense:protected_coercion", self.interaction_risk.get("source_id"))
-            ):
-                created.append(
-                    self._record_incident(
-                        severity="high" if i_score >= 0.70 else "advisory",
-                        title="Social-engineering / financial coercion pattern detected",
-                        source_id=self.interaction_risk.get("source_id"),
-                        domains={"interactionRisk": i_score},
-                        evidence=[
-                            {
-                                "domain": "interaction",
-                                "categories": self.interaction_risk.get("categories", []),
-                                "score": i_score,
-                            }
-                        ],
-                        explanation=(
-                            "Protected conversation includes strong urgency, secrecy, OTP, or unsafe payment rail indicators."
-                        ),
-                        recommended_actions=[
-                            "Verify the request via an independent official phone number or portal.",
                         ],
                     )
                 )
@@ -432,10 +372,9 @@ class ShieldCorrelator:
             return {
                 "domains": {
                     "mediaManipulationRisk": dict(self.media_risk),
-                    "interactionRisk": dict(self.interaction_risk),
                     "behavioralConsistency": dict(self.behavioral_consistency),
                     "deviceRisk": dict(self.device_risk),
                 },
                 "muted_sources": self.muted_sources(),
-                "correlation_policy": "Four domains stay independent; alerts trigger only on correlated evidence or strong single-domain risk inside permitted scopes.",
+                "correlation_policy": "Three domains stay independent (Media, Behavioral, Device); alerts trigger only on correlated evidence or strong single-domain risk inside permitted scopes.",
             }

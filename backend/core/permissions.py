@@ -90,12 +90,17 @@ class ScopeManager:
         scope: SourceScope | str,
         process_name: str | None = None,
         window_title: str | None = None,
+        video_capture_allowed: bool = True,
+        audio_capture_allowed: bool = True,
         mic_capture_allowed: bool = False,
     ) -> dict[str, Any]:
         scope_val = SourceScope(scope).value
         if process_name and process_name.lower() in _SENSITIVE_EXCLUDED_PROCESSES:
             scope_val = SourceScope.IGNORED.value
+            video_capture_allowed = False
+            audio_capture_allowed = False
             mic_capture_allowed = False
+        is_ignored = scope_val == SourceScope.IGNORED.value
         policy = self.vault.upsert_source_policy(
             source_id=source_id,
             source_type=source_type,
@@ -103,7 +108,9 @@ class ScopeManager:
             scope=scope_val,
             process_name=process_name,
             window_title=window_title,
-            mic_capture_allowed=mic_capture_allowed if scope_val != SourceScope.IGNORED.value else False,
+            video_capture_allowed=False if is_ignored else video_capture_allowed,
+            audio_capture_allowed=False if is_ignored else audio_capture_allowed,
+            mic_capture_allowed=False if is_ignored else mic_capture_allowed,
         )
         policy["browser_limitation"] = self.browser_limitation_note(process_name or label)
         self.bus.publish(
@@ -154,6 +161,8 @@ class ScopeManager:
         if not self.monitoring_enabled():
             return {
                 "allowed": False,
+                "video_allowed": False,
+                "audio_allowed": False,
                 "mic_allowed": False,
                 "scope": SourceScope.IGNORED.value,
                 "alerts_enabled": False,
@@ -170,6 +179,8 @@ class ScopeManager:
         if policy is None and source_type != "upload":
             return {
                 "allowed": False,
+                "video_allowed": False,
+                "audio_allowed": False,
                 "mic_allowed": False,
                 "scope": SourceScope.IGNORED.value,
                 "alerts_enabled": False,
@@ -180,6 +191,8 @@ class ScopeManager:
         if scope == SourceScope.IGNORED:
             return {
                 "allowed": False,
+                "video_allowed": False,
+                "audio_allowed": False,
                 "mic_allowed": False,
                 "scope": SourceScope.IGNORED.value,
                 "alerts_enabled": False,
@@ -187,31 +200,41 @@ class ScopeManager:
                 "browser_limitation": self.browser_limitation_note(process_name),
             }
 
-        mic_allowed = False
-        if require_mic:
-            mic_allowed = bool(
-                self.global_mic_enabled()
-                and policy is not None
-                and policy.get("mic_capture_allowed", False)
-            )
-            if not mic_allowed:
-                return {
-                    "allowed": False,
-                    "mic_allowed": False,
-                    "scope": scope.value,
-                    "alerts_enabled": scope == SourceScope.PROTECTED_COMMUNICATION,
-                    "reason": "Microphone capture requires explicit global and per-source opt-in.",
-                    "browser_limitation": self.browser_limitation_note(process_name),
-                }
-        else:
-            mic_allowed = bool(
-                self.global_mic_enabled()
-                and policy is not None
-                and policy.get("mic_capture_allowed", False)
-            )
+        video_allowed = bool(policy.get("video_capture_allowed", True)) if policy else True
+        audio_allowed = bool(policy.get("audio_capture_allowed", True)) if policy else True
+        mic_allowed = bool(
+            self.global_mic_enabled()
+            and policy is not None
+            and policy.get("mic_capture_allowed", False)
+            and audio_allowed
+        )
+        if require_mic and not mic_allowed:
+            return {
+                "allowed": False,
+                "video_allowed": video_allowed,
+                "audio_allowed": audio_allowed,
+                "mic_allowed": False,
+                "scope": scope.value,
+                "alerts_enabled": scope == SourceScope.PROTECTED_COMMUNICATION,
+                "reason": "Microphone capture requires explicit global and per-source opt-in.",
+                "browser_limitation": self.browser_limitation_note(process_name),
+            }
+        if not video_allowed and not audio_allowed:
+            return {
+                "allowed": False,
+                "video_allowed": False,
+                "audio_allowed": False,
+                "mic_allowed": False,
+                "scope": scope.value,
+                "alerts_enabled": False,
+                "reason": "Both video and audio detection are disabled for this app in Monitoring Scope.",
+                "browser_limitation": self.browser_limitation_note(process_name),
+            }
 
         return {
             "allowed": True,
+            "video_allowed": video_allowed,
+            "audio_allowed": audio_allowed,
             "mic_allowed": mic_allowed,
             "scope": scope.value,
             "alerts_enabled": scope == SourceScope.PROTECTED_COMMUNICATION,

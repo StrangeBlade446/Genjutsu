@@ -381,6 +381,8 @@ export interface SourcePolicy {
   process_name?: string | null;
   window_title?: string | null;
   scope: SourceScope;
+  video_capture_allowed: boolean;
+  audio_capture_allowed: boolean;
   mic_capture_allowed: boolean;
   updated_at: number;
   browser_limitation?: string | null;
@@ -415,6 +417,8 @@ export interface CoreStatus {
 export async function startScopedMonitor(opts: {
   sourceId: string;
   scope?: SourceScope;
+  videoCaptureAllowed?: boolean;
+  audioCaptureAllowed?: boolean;
   includeMic?: boolean;
   enableMonitoring?: boolean;
 }): Promise<any> {
@@ -425,6 +429,8 @@ export async function startScopedMonitor(opts: {
       source_id: opts.sourceId,
       acknowledged: true,
       scope: opts.scope,
+      video_capture_allowed: opts.videoCaptureAllowed ?? true,
+      audio_capture_allowed: opts.audioCaptureAllowed ?? true,
       include_mic: Boolean(opts.includeMic),
       enable_monitoring: Boolean(opts.enableMonitoring),
     }),
@@ -493,6 +499,8 @@ export async function upsertSourcePolicy(policy: {
   scope: SourceScope;
   process_name?: string | null;
   window_title?: string | null;
+  video_capture_allowed?: boolean;
+  audio_capture_allowed?: boolean;
   mic_capture_allowed?: boolean;
 }): Promise<{ ok: boolean; policy: SourcePolicy }> {
   const res = await fetch(`${API_BASE}/api/scope/policies`, {
@@ -623,40 +631,7 @@ export async function fetchSentinelPersistence(): Promise<any> {
   return res.json();
 }
 
-// Sense & Shield APIs
-export async function analyzeSenseText(
-  text: string,
-  sourceScope: "protected_communication" | "analysis_only" = "protected_communication"
-): Promise<any> {
-  const res = await fetch(`${API_BASE}/api/sense/analyze`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, source_scope: sourceScope }),
-  });
-  if (!res.ok) throw new Error("Sense analysis failed");
-  return res.json();
-}
-
-export async function fetchSenseRules(): Promise<any> {
-  const res = await fetch(`${API_BASE}/api/sense/rules`);
-  if (!res.ok) throw new Error("Failed to fetch Sense rules");
-  return res.json();
-}
-
-export async function updateSenseRules(patch: {
-  sensitivity?: "low" | "medium" | "high";
-  custom_phrases?: string[];
-  enable_ocr?: boolean;
-}): Promise<any> {
-  const res = await fetch(`${API_BASE}/api/sense/rules`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
-  if (!res.ok) throw new Error("Failed to update Sense rules");
-  return res.json();
-}
-
+// Shield APIs
 export async function fetchShieldDomains(): Promise<any> {
   const res = await fetch(`${API_BASE}/api/shield/domains`);
   if (!res.ok) throw new Error("Failed to fetch Shield domains");

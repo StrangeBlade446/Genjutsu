@@ -18,7 +18,6 @@ _GENJUTSU_MODULES = (
     "vision",
     "echo",
     "cadence",
-    "sense",
     "sentinel",
     "shield",
     "vault",

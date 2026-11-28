@@ -46,14 +46,6 @@ const DOMAIN_META = [
     subFn: (d: any) => d?.status || "idle",
   },
   {
-    key: "interactionRisk",
-    label: "Interaction Scam Risk",
-    source: "Genjutsu Sense",
-    route: "/sense",
-    valueFn: (d: any) => `${Math.round((d?.score || 0) * 100)}%`,
-    subFn: (d: any) => (d?.alerts_suppressed ? "analysis-only (suppressed)" : d?.status || "idle"),
-  },
-  {
     key: "behavioralConsistency",
     label: "Behavioral Consistency",
     source: "Genjutsu Cadence",
@@ -334,7 +326,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {DOMAIN_META.map((item) => {
             const d = domains[item.key] || {};
             return (
@@ -373,7 +365,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold flex items-center gap-2">
               <Activity className="w-4 h-4 text-[var(--gj-crimson)]" />
-              Genjutsu 8-Module Architecture Health
+              Genjutsu Core Subsystems Health
             </h2>
             <span className="text-[11px] font-mono text-[var(--gj-text-muted)]">
               Models: {status?.models?.loaded ?? 0}/{status?.models?.installed ?? 0} loaded

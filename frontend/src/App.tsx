@@ -23,9 +23,6 @@ const EchoPage = lazy(() =>
 const CadencePage = lazy(() =>
   import("./pages/CadencePage").then((m) => ({ default: m.CadencePage }))
 );
-const SensePage = lazy(() =>
-  import("./pages/SensePage").then((m) => ({ default: m.SensePage }))
-);
 const SentinelPage = lazy(() =>
   import("./pages/SentinelPage").then((m) => ({ default: m.SentinelPage }))
 );
@@ -256,10 +253,14 @@ const AppContent: React.FC = () => {
                 element={
                   <EchoPage
                     status={status}
+                    sources={sources}
                     audioFusion={audioFusion}
                     waveformBins={waveformBins}
                     audioChannel={audioChannel}
-                    onRefresh={refreshStatus}
+                    onRefresh={() => {
+                      refreshStatus();
+                      loadSources();
+                    }}
                   />
                 }
               />
@@ -267,11 +268,7 @@ const AppContent: React.FC = () => {
               {/* 4. Genjutsu Cadence */}
               <Route path="/cadence" element={<CadencePage />} />
 
-              {/* 5. Genjutsu Sense (+ legacy /fraud-intel alias) */}
-              <Route path="/sense" element={<SensePage />} />
-              <Route path="/fraud-intel" element={<SensePage />} />
-
-              {/* 6. Genjutsu Sentinel */}
+              {/* 5. Genjutsu Sentinel */}
               <Route path="/sentinel" element={<SentinelPage />} />
 
               {/* 7. Genjutsu Shield */}

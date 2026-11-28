@@ -7,18 +7,27 @@ import {
   BookmarkCheck,
   AlertTriangle,
   ShieldCheck,
+  Play,
+  Square,
+  PhoneCall,
 } from "lucide-react";
 import {
+  CaptureSource,
   MediaAnalysisResult,
+  SourceScope,
   SystemStatus,
   analyzeMedia,
   approveFlaggedEvidence,
   setMicEnabled,
+  startScopedMonitor,
+  stopMonitor,
+  triggerEmergencyStop,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
 
 interface EchoPageProps {
   status?: SystemStatus | null;
+  sources?: CaptureSource[];
   audioFusion?: any;
   waveformBins?: number[];
   audioChannel?: string;
@@ -27,12 +36,19 @@ interface EchoPageProps {
 
 export const EchoPage: React.FC<EchoPageProps> = ({
   status = null,
+  sources = [],
   audioFusion = null,
   waveformBins = [],
   audioChannel = "loopback",
   onRefresh,
 }) => {
+  const [selectedSourceId, setSelectedSourceId] = useState("");
+  const [scope, setScope] = useState<SourceScope>("protected_communication");
+  const [includeMic, setIncludeMic] = useState(false);
+  const [alsoVideo, setAlsoVideo] = useState(false);
   const [micAllowed, setMicAllowed] = useState(false);
+  const [liveBusy, setLiveBusy] = useState(false);
+
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,11 +56,13 @@ export const EchoPage: React.FC<EchoPageProps> = ({
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
+  const isRunning = Boolean(status?.monitoring?.active);
+
   const bins = result?.audio_summary?.bins?.length
     ? result.audio_summary.bins
     : waveformBins.length
     ? waveformBins
-    : Array.from({ length: 32 }, (_, i) => (status?.monitoring?.active ? 0.18 + ((i * 7) % 10) * 0.04 : 0.08));
+    : Array.from({ length: 32 }, (_, i) => (isRunning ? 0.18 + ((i * 7) % 10) * 0.04 : 0.08));
 
   const toggleMicPermission = async () => {
     setError(null);
@@ -52,9 +70,35 @@ export const EchoPage: React.FC<EchoPageProps> = ({
       const next = !micAllowed;
       const res = await setMicEnabled(next);
       setMicAllowed(res.echo_mic_enabled);
+      if (!res.echo_mic_enabled) setIncludeMic(false);
       onRefresh?.();
     } catch (e: any) {
       setError(e.message);
+    }
+  };
+
+  const handleStartLiveAudio = async () => {
+    setLiveBusy(true);
+    setError(null);
+    try {
+      const target = selectedSourceId || sources[0]?.id || "monitor:0";
+      if (includeMic && !micAllowed) {
+        await setMicEnabled(true);
+        setMicAllowed(true);
+      }
+      await startScopedMonitor({
+        sourceId: target,
+        scope,
+        videoCaptureAllowed: alsoVideo,
+        audioCaptureAllowed: true,
+        includeMic,
+        enableMonitoring: true,
+      });
+      onRefresh?.();
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLiveBusy(false);
     }
   };
 
@@ -92,8 +136,13 @@ export const EchoPage: React.FC<EchoPageProps> = ({
     <div className="space-y-6 pb-8">
       <ModuleHeader
         eyebrow="Module B • Genjutsu Echo"
-        title="Voice, Loopback & Synthetic Speech"
-        subtitle="Inspect incoming voice clips, system loopback, or explicitly permitted microphone audio using AASIST-L, Wav2Vec2 Deepfake v2, and local Whisper transcription."
+        title="On-Screen Audio Calls & Synthetic Voice Detection"
+        subtitle="Monitor live deepfake audio calls (WASAPI loopback + optional microphone) or inspect uploaded audio clips using AASIST-L, Wav2Vec2 Deepfake v2, and local Whisper."
+        monitoringActive={isRunning}
+        onEmergencyStop={async () => {
+          await triggerEmergencyStop();
+          onRefresh?.();
+        }}
         actions={
           <button
             type="button"
@@ -147,7 +196,116 @@ export const EchoPage: React.FC<EchoPageProps> = ({
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Upload Audio Analysis */}
+        {/* Live On-Screen Audio & Deepfake Call Capture */}
+        <section className="gj-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <PhoneCall className="w-4 h-4 text-[var(--gj-crimson)]" />
+              Live On-Screen Audio / Deepfake Call Detection
+            </h2>
+            <span className="gj-pill bg-[var(--gj-surface-muted)] text-[var(--gj-text-secondary)]">
+              {status?.live_status?.audio || "idle"}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            <label className="block text-xs font-semibold text-[var(--gj-text-secondary)]">
+              Call Window or Display Source (System Loopback Audio)
+              <select
+                value={selectedSourceId || sources[0]?.id || ""}
+                onChange={(e) => setSelectedSourceId(e.target.value)}
+                className="gj-input w-full mt-1.5 px-3 py-2 text-xs"
+              >
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({(s as any).process_name || s.kind || "source"})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-xs font-semibold text-[var(--gj-text-secondary)]">
+              Call Protection Scope
+              <select
+                value={scope}
+                onChange={(e) => setScope(e.target.value as SourceScope)}
+                className="gj-input w-full mt-1.5 px-3 py-2 text-xs"
+              >
+                <option value="protected_communication">PROTECTED COMMUNICATION (Deepfake Audio Call Alerts)</option>
+                <option value="analysis_only">ANALYSIS ONLY (Stream / Media Audio Check)</option>
+              </select>
+            </label>
+
+            <div className="flex flex-wrap gap-4 pt-1 text-xs">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input
+                  type="checkbox"
+                  checked={includeMic}
+                  onChange={(e) => setIncludeMic(e.target.checked)}
+                  className="w-4 h-4 accent-[#C52B3A]"
+                />
+                Include Local Microphone
+              </label>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input
+                  type="checkbox"
+                  checked={alsoVideo}
+                  onChange={(e) => setAlsoVideo(e.target.checked)}
+                  className="w-4 h-4 accent-[#C52B3A]"
+                />
+                Also Monitor On-Screen Video
+              </label>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2.5">
+            {isRunning ? (
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={async () => {
+                  setLiveBusy(true);
+                  await stopMonitor();
+                  onRefresh?.();
+                  setLiveBusy(false);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#C52B3A] text-white cursor-pointer"
+              >
+                <Square className="w-3.5 h-3.5" />
+                Stop On-Screen Audio
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={liveBusy}
+                onClick={handleStartLiveAudio}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#17191D] text-white hover:bg-[#C52B3A] transition-colors cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5" />
+                Start On-Screen Audio Detection
+              </button>
+            )}
+          </div>
+
+          <div className="gj-card-muted p-4 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[var(--gj-text-muted)]">Audio Chunks Analyzed</span>
+              <span className="font-bold">{status?.monitoring?.audio_chunks ?? 0}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[var(--gj-text-muted)]">Live Fusion Verdict</span>
+              <span className="font-bold">{audioFusion?.label || status?.live_status?.audio || "idle"}</span>
+            </div>
+            {status?.monitoring?.last_error && (
+              <div className="text-[11px] text-[var(--gj-amber)] pt-1 border-t border-[var(--gj-border)]">
+                Audio capture notice: {status.monitoring.last_error}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Upload Audio Analysis + Per-Model Output */}
         <section className="gj-card p-5 space-y-4">
           <h2 className="text-sm font-bold flex items-center gap-2">
             <Upload className="w-4 h-4 text-[var(--gj-crimson)]" />
@@ -156,7 +314,7 @@ export const EchoPage: React.FC<EchoPageProps> = ({
 
           <div
             onClick={() => fileRef.current?.click()}
-            className="border-2 border-dashed border-[var(--gj-border-strong)] hover:border-[var(--gj-crimson)] rounded-2xl p-6 text-center cursor-pointer transition-colors"
+            className="border-2 border-dashed border-[var(--gj-border-strong)] hover:border-[var(--gj-crimson)] rounded-2xl p-5 text-center cursor-pointer transition-colors"
           >
             <input
               ref={fileRef}
@@ -198,18 +356,9 @@ export const EchoPage: React.FC<EchoPageProps> = ({
             )}
             {saved && <span className="text-xs font-semibold text-[var(--gj-emerald)]">Saved to Vault</span>}
           </div>
-        </section>
 
-        {/* Detector Breakdown & Transcript */}
-        <section className="gj-card p-5 space-y-4">
-          <h2 className="text-sm font-bold">Per-Model Deepfake & Transcript Output</h2>
-
-          {!result && !audioFusion ? (
-            <div className="gj-card-muted p-6 text-xs text-[var(--gj-text-muted)] text-center">
-              Upload an audio clip or start scoped capture to view AASIST-L, Wav2Vec2, segment timings, and local Whisper text.
-            </div>
-          ) : (
-            <div className="space-y-3 text-xs">
+          {(result || audioFusion) && (
+            <div className="space-y-2.5 text-xs pt-2 border-t border-[var(--gj-border)]">
               {(result?.audio?.results || audioFusion?.results || []).map((r: any) => (
                 <div key={r.model_id} className="gj-card-muted p-3 space-y-1">
                   <div className="flex items-center justify-between gap-2">

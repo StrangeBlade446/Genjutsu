@@ -56,6 +56,8 @@ class VaultStore:
                 process_name TEXT,
                 window_title TEXT,
                 scope TEXT NOT NULL,
+                video_capture_allowed INTEGER NOT NULL DEFAULT 1,
+                audio_capture_allowed INTEGER NOT NULL DEFAULT 1,
                 mic_capture_allowed INTEGER NOT NULL DEFAULT 0,
                 updated_at REAL NOT NULL
             );
@@ -109,6 +111,18 @@ class VaultStore:
             );
             """
         )
+        cols = {
+            r["name"]
+            for r in self._conn.execute("PRAGMA table_info(source_policies)").fetchall()
+        }
+        if "video_capture_allowed" not in cols:
+            self._conn.execute(
+                "ALTER TABLE source_policies ADD COLUMN video_capture_allowed INTEGER NOT NULL DEFAULT 1"
+            )
+        if "audio_capture_allowed" not in cols:
+            self._conn.execute(
+                "ALTER TABLE source_policies ADD COLUMN audio_capture_allowed INTEGER NOT NULL DEFAULT 1"
+            )
         self._conn.commit()
 
     def close(self) -> None:
@@ -199,6 +213,8 @@ class VaultStore:
         scope: str,
         process_name: str | None = None,
         window_title: str | None = None,
+        video_capture_allowed: bool = True,
+        audio_capture_allowed: bool = True,
         mic_capture_allowed: bool = False,
     ) -> dict[str, Any]:
         if scope not in _VALID_SCOPES:
@@ -209,14 +225,16 @@ class VaultStore:
                 """
                 INSERT INTO source_policies (
                     source_id, source_type, label, process_name, window_title,
-                    scope, mic_capture_allowed, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    scope, video_capture_allowed, audio_capture_allowed, mic_capture_allowed, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(source_id) DO UPDATE SET
                     source_type=excluded.source_type,
                     label=excluded.label,
                     process_name=excluded.process_name,
                     window_title=excluded.window_title,
                     scope=excluded.scope,
+                    video_capture_allowed=excluded.video_capture_allowed,
+                    audio_capture_allowed=excluded.audio_capture_allowed,
                     mic_capture_allowed=excluded.mic_capture_allowed,
                     updated_at=excluded.updated_at
                 """,
@@ -227,6 +245,8 @@ class VaultStore:
                     process_name,
                     window_title,
                     scope,
+                    int(bool(video_capture_allowed)),
+                    int(bool(audio_capture_allowed)),
                     int(bool(mic_capture_allowed)),
                     now,
                 ),
@@ -267,6 +287,8 @@ class VaultStore:
             "process_name": row["process_name"],
             "window_title": row["window_title"],
             "scope": row["scope"],
+            "video_capture_allowed": bool(row["video_capture_allowed"]),
+            "audio_capture_allowed": bool(row["audio_capture_allowed"]),
             "mic_capture_allowed": bool(row["mic_capture_allowed"]),
             "updated_at": row["updated_at"],
         }

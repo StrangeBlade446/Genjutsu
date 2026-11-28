@@ -56,11 +56,10 @@ export const ShieldPage: React.FC = () => {
         }
       />
 
-      {/* Four Independent Domain Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Three Independent Domain Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { k: "mediaManipulationRisk", title: "Media Manipulation (Vision/Echo)", val: domains.mediaManipulationRisk?.score, unit: "risk", status: domains.mediaManipulationRisk?.status },
-          { k: "interactionRisk", title: "Interaction Risk (Sense)", val: domains.interactionRisk?.score, unit: "risk", status: domains.interactionRisk?.status },
           { k: "behavioralConsistency", title: "Behavioral Consistency (Cadence)", val: domains.behavioralConsistency?.consistency_score, unit: "match", status: domains.behavioralConsistency?.status },
           { k: "deviceRisk", title: "Device & Logon Risk (Sentinel)", val: domains.deviceRisk?.score, unit: "risk", status: domains.deviceRisk?.status },
         ].map((card) => (

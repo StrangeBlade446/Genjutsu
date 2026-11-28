@@ -12,8 +12,8 @@ import {
   clearTemp,
   clearEvents,
   startScopedMonitor,
+  upsertSourcePolicy,
   enrollCadence,
-  analyzeSenseText,
   fetchShieldIncidents,
   purgeVault,
 } from "../services/api";
@@ -196,10 +196,10 @@ describe("Trustwire API Services", () => {
     );
   });
 
-  it("Cadence, Sense, Shield, and Vault V2 clients hit expected routes", async () => {
+  it("Cadence, Scope Policy, Shield, and Vault V2 clients hit expected routes", async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ ok: true, incidents: [], deleted: {} }),
+      json: async () => ({ ok: true, incidents: [], deleted: {}, policy: {} }),
     });
     globalThis.fetch = mockFetch;
 
@@ -209,9 +209,15 @@ describe("Trustwire API Services", () => {
       expect.objectContaining({ method: "POST" })
     );
 
-    await analyzeSenseText("Urgent wire", "protected_communication");
+    await upsertSourcePolicy({
+      source_id: "window:zoom",
+      label: "Zoom",
+      scope: "protected_communication",
+      video_capture_allowed: true,
+      audio_capture_allowed: true,
+    });
     expect(mockFetch).toHaveBeenCalledWith(
-      "/api/sense/analyze",
+      "/api/scope/policies",
       expect.objectContaining({ method: "POST" })
     );
 

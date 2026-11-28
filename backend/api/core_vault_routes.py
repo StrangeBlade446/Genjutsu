@@ -22,6 +22,8 @@ class SourcePolicyBody(BaseModel):
     scope: str = Field(pattern="^(protected_communication|analysis_only|ignored)$")
     process_name: str | None = None
     window_title: str | None = None
+    video_capture_allowed: bool = True
+    audio_capture_allowed: bool = True
     mic_capture_allowed: bool = False
 
 
@@ -109,6 +111,8 @@ def build_core_vault_router(hub: Hub) -> APIRouter:
             scope=body.scope,
             process_name=body.process_name,
             window_title=body.window_title,
+            video_capture_allowed=body.video_capture_allowed,
+            audio_capture_allowed=body.audio_capture_allowed,
             mic_capture_allowed=body.mic_capture_allowed,
         )
         if (
