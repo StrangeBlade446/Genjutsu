@@ -1028,3 +1028,20 @@ export async function removeProtectedApp(appId: string): Promise<any> {
   if (!res.ok) throw new Error("Failed to remove application");
   return res.json();
 }
+
+export async function fetchCadenceEvaluation(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/evaluate`, {
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to run Cadence evaluation suite");
+  return res.json();
+}
+
+export async function fetchCadenceAuditLog(): Promise<any[]> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/audit`, {
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data.entries || [];
+}

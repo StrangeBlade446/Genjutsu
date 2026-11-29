@@ -14,12 +14,15 @@ import {
   AppWindow,
   RotateCcw,
   Sparkles,
+  FlaskConical,
 } from "lucide-react";
 import {
   CadenceLockState,
   deleteCadenceProfile,
   deleteCadenceStylometry,
   enrollCadence,
+  fetchCadenceAuditLog,
+  fetchCadenceEvaluation,
   fetchCadenceLockState,
   fetchCadenceProfile,
   fetchProtectedApps,
@@ -188,6 +191,8 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [padText, setPadText] = useState("");
+  const [evalReport, setEvalReport] = useState<any>(null);
+  const [auditEntries, setAuditEntries] = useState<any[]>([]);
 
   const downMap = useRef<Record<string, { downTs: number; key_class: string; is_shortcut: boolean }>>({});
   const lastUpTs = useRef<number | null>(null);
@@ -196,16 +201,18 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const refreshProfile = useCallback(async () => {
     setError(null);
     try {
-      const [p, ls, fList, aList] = await Promise.all([
+      const [p, ls, fList, aList, auditList] = await Promise.all([
         fetchCadenceProfile(),
         fetchCadenceLockState().catch(() => null),
         fetchProtectedFolders().catch(() => []),
         fetchProtectedApps().catch(() => []),
+        fetchCadenceAuditLog().catch(() => []),
       ]);
       setProfile(p);
       if (ls) setLockState(ls);
       setFolders(fList);
       setApps(aList);
+      setAuditEntries(auditList);
     } catch (e: any) {
       setError(e?.message || "Failed to fetch Cadence behavioral profile.");
     }
@@ -1050,6 +1057,148 @@ export const CadencePage: React.FC<CadencePageProps> = ({
           </div>
         </section>
       </div>
+
+      {/* Phase 12: Calibration Laboratory, Feature Reliability & Security Evaluation */}
+      <section aria-label="Calibration Laboratory and Security Evaluation" className="gj-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="gj-section-title flex items-center gap-2">
+              <FlaskConical className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+              <span>Calibration Laboratory &amp; Security Evaluation</span>
+            </h2>
+            <p className="text-xs text-[var(--gj-text-secondary)] mt-1">
+              Model maturity, personalized feature reliability, held-out FAR/FRR/EER evaluation, and controlled adversarial fixtures.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)]">
+              Maturity: {profile?.model_maturity || (profile?.enrolled ? "provisional" : "not_enrolled")}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  const rep = await fetchCadenceEvaluation();
+                  setEvalReport(rep);
+                } catch (e: any) {
+                  setError(e?.message || "Failed to run evaluation suite.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              className="gj-btn-secondary"
+            >
+              Run Ablation &amp; Security Suite
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="gj-card-muted p-3 space-y-1">
+            <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">ENROLLMENT &amp; DRIFT</div>
+            <div>Cross-Session Updates: <strong>{profile?.cross_session_count ?? 0}</strong></div>
+            <div>Drift Streak: <strong>{profile?.drift_streak ?? 0}</strong></div>
+          </div>
+          <div className="gj-card-muted p-3 space-y-1">
+            <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">VALIDATED THRESHOLD</div>
+            <div>
+              Policy Threshold:{" "}
+              <strong>
+                {typeof profile?.validated_threshold === "number"
+                  ? `${Math.round(profile.validated_threshold * 100)}%`
+                  : "Pending Held-Out Validation"}
+              </strong>
+            </div>
+            <div>Models: <strong>MAD + Mahalanobis + OCSVM + IForest</strong></div>
+          </div>
+          <div className="gj-card-muted p-3 space-y-1">
+            <div className="text-[11px] font-mono text-[var(--gj-text-muted)]">VERIFICATION AUDIT LOG</div>
+            <div>Recorded Lock Events: <strong>{auditEntries.length}</strong></div>
+            <div>Latest Outcome: <strong>{auditEntries[0]?.outcome || "None yet"}</strong></div>
+          </div>
+        </div>
+
+        {profile?.feature_reliability && Object.keys(profile.feature_reliability).length > 0 && (
+          <div className="gj-card-muted p-3.5 space-y-2 text-xs">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--gj-text-muted)]">
+              Top Personalized Feature Reliability (Learned vs Prior)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {Object.entries(profile.feature_reliability)
+                .slice(0, 8)
+                .map(([fname, info]: [string, any]) => (
+                  <div key={fname} className="p-2 rounded bg-black/20 border border-[var(--gj-border)] space-y-0.5">
+                    <div className="font-mono text-[11px] truncate">{fname}</div>
+                    <div className="text-[11px] text-[var(--gj-text-secondary)]">
+                      Prior {info.prior_weight} → Learned <strong>{info.learned_weight}</strong>
+                    </div>
+                    <div className="text-[11px] text-[var(--gj-text-muted)]">
+                      Stability {Math.round((info.stability ?? 0) * 100)}% • Obs {info.observations}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+        {evalReport && (
+          <div className="gj-card-muted p-4 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[var(--gj-text)]">
+                Simulated Deterministic Benchmark Results
+              </span>
+              <span className="text-[11px] text-[var(--gj-amber)]">{evalReport.dataset_note}</span>
+            </div>
+            <div className="overflow-x-auto gj-scroll-thin">
+              <table className="w-full text-left border-collapse text-[11px] font-mono">
+                <thead>
+                  <tr className="border-b border-[var(--gj-border)] text-[var(--gj-text-muted)]">
+                    <th className="py-1.5 pr-3">Configuration</th>
+                    <th className="py-1.5 pr-3">ROC-AUC</th>
+                    <th className="py-1.5 pr-3">EER</th>
+                    <th className="py-1.5 pr-3">FAR (95% CI)</th>
+                    <th className="py-1.5">FRR (95% CI)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(evalReport.ablation || []).map((row: any) => (
+                    <tr key={row.configuration} className="border-b border-[var(--gj-border)]/40">
+                      <td className="py-1.5 pr-3 font-semibold">{row.configuration}</td>
+                      <td className="py-1.5 pr-3">{row.roc_auc}</td>
+                      <td className="py-1.5 pr-3">{row.eer}</td>
+                      <td className="py-1.5 pr-3">
+                        {row.far} [{row.far_ci_95?.[0]}, {row.far_ci_95?.[1]}]
+                      </td>
+                      <td className="py-1.5">
+                        {row.frr} [{row.frr_ci_95?.[0]}, {row.frr_ci_95?.[1]}]
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {evalReport.adversarial_checks && (
+              <div className="flex flex-wrap gap-2 text-[11px]">
+                <span className="gj-pill bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]">
+                  Replay Rejected: {String(evalReport.adversarial_checks.recorded_replay_rejected)}
+                </span>
+                <span className="gj-pill bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]">
+                  Synthetic Flagged: {String(evalReport.adversarial_checks.synthetic_input_flagged)}
+                </span>
+                <span className="gj-pill bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]">
+                  Poisoning Blocked: {String(evalReport.adversarial_checks.profile_poisoning_blocked)}
+                </span>
+                <span className="gj-pill bg-[var(--gj-surface)]">
+                  Fatigue Outcome: {evalReport.adversarial_checks.fatigue_variation_outcome}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
