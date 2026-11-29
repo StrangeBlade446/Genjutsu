@@ -944,11 +944,21 @@ export async function fetchProtectedFolders(): Promise<any[]> {
   return data.folders || [];
 }
 
-export async function protectFolder(sourceDir: string, label?: string, assuranceLevel = 2): Promise<any> {
+export async function protectFolder(
+  sourceDir: string,
+  label?: string,
+  assuranceLevel = 2,
+  removeOriginals = false
+): Promise<any> {
   const res = await fetch(`${API_BASE}/api/cadence/folders/protect`, {
     method: "POST",
     headers: sessionHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ source_dir: sourceDir, label, assurance_level: assuranceLevel }),
+    body: JSON.stringify({
+      source_dir: sourceDir,
+      label,
+      assurance_level: assuranceLevel,
+      remove_originals: removeOriginals,
+    }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -959,7 +969,7 @@ export async function protectFolder(sourceDir: string, label?: string, assurance
 
 export async function unlockProtectedFolder(
   folderId: string,
-  destinationDir: string,
+  destinationDir?: string,
   challenge?: {
     challenge_id: string;
     typed_text: string;
@@ -971,7 +981,7 @@ export async function unlockProtectedFolder(
   const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}/unlock`, {
     method: "POST",
     headers: sessionHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ destination_dir: destinationDir, ...(challenge || {}) }),
+    body: JSON.stringify({ destination_dir: destinationDir?.trim() || null, ...(challenge || {}) }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -1014,6 +1024,13 @@ export async function removeFolderProtection(folderId: string): Promise<any> {
 export async function fetchProtectedApps(): Promise<any[]> {
   const res = await fetch(`${API_BASE}/api/cadence/apps`, { headers: sessionHeaders() });
   if (!res.ok) throw new Error("Failed to fetch protected apps");
+  const data = await res.json();
+  return data.apps || [];
+}
+
+export async function discoverProtectedApps(): Promise<Array<{ name: string; exe_path: string }>> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps/discover`, { headers: sessionHeaders() });
+  if (!res.ok) return [];
   const data = await res.json();
   return data.apps || [];
 }

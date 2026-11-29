@@ -427,6 +427,7 @@ class ProtectedFolderManager:
         source_dir: str,
         label: str | None = None,
         assurance_level: int = 2,
+        remove_originals: bool = False,
     ) -> dict[str, Any]:
         src = Path(source_dir).resolve()
         if not src.exists() or not src.is_dir():
@@ -465,6 +466,11 @@ class ProtectedFolderManager:
             encoding="utf-8",
         )
 
+        originals_removed = False
+        if remove_originals and manifest:
+            shutil.rmtree(src, ignore_errors=False)
+            originals_removed = True
+
         entry = {
             "folder_id": folder_id,
             "label": label or src.name,
@@ -472,20 +478,26 @@ class ProtectedFolderManager:
             "assurance_level": max(1, min(3, assurance_level)),
             "file_count": len(manifest),
             "locked": True,
+            "originals_removed": originals_removed,
             "protection_type": "authenticated_encrypted_vault",
             "created_at": time.time(),
-            "note": "Originals remain untouched until you verify decrypted export and choose to remove them.",
+            "note": (
+                "Plaintext folder moved into DPAPI-encrypted vault."
+                if originals_removed
+                else "Originals remain untouched until you verify decrypted export or enable True Lock."
+            ),
         }
         idx = self._load_index()
         idx[folder_id] = entry
         self._save_index(idx)
         return entry
 
-    def unlock_folder_to(self, *, folder_id: str, destination_dir: str) -> dict[str, Any]:
+    def unlock_folder_to(self, *, folder_id: str, destination_dir: str | None = None) -> dict[str, Any]:
         idx = self._load_index()
         entry = idx.get(folder_id)
         if not entry:
             raise ValueError("Protected folder ID not found.")
+        target_dir = (destination_dir or "").strip() or entry["original_path"]
         enc_dir = self.root / folder_id
         manifest_token = (enc_dir / "manifest.json").read_text(encoding="utf-8")
         manifest = json.loads(
@@ -495,7 +507,7 @@ class ProtectedFolderManager:
             ).decode("utf-8")
         )
 
-        dest = Path(destination_dir).resolve()
+        dest = Path(target_dir).resolve()
         dest.mkdir(parents=True, exist_ok=True)
         restored = 0
         for rec in manifest:
@@ -624,3 +636,26 @@ class ProtectedAppManager:
             raise ValueError(f"Executable not found on disk: {exe}")
         proc = subprocess.Popen([str(exe)], shell=False)  # noqa: S603
         return {"launched": True, "pid": proc.pid, "app": target}
+
+    @staticmethod
+    def discover_common_apps() -> list[dict[str, str]]:
+        """Discover real installed Windows executables for quick one-click app locking."""
+        local_app = os.environ.get("LOCALAPPDATA", "")
+        prog_files = os.environ.get("ProgramFiles", r"C:\Program Files")
+        prog_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+        win_dir = os.environ.get("WINDIR", r"C:\Windows")
+        candidates = [
+            ("Notepad", os.path.join(win_dir, "System32", "notepad.exe")),
+            ("Calculator", os.path.join(win_dir, "System32", "calc.exe")),
+            ("Paint", os.path.join(win_dir, "System32", "mspaint.exe")),
+            ("PowerShell", os.path.join(win_dir, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")),
+            ("Microsoft Edge", os.path.join(prog_x86, "Microsoft", "Edge", "Application", "msedge.exe")),
+            ("Google Chrome", os.path.join(prog_files, "Google", "Chrome", "Application", "chrome.exe")),
+            ("VS Code", os.path.join(local_app, "Programs", "Microsoft VS Code", "Code.exe")),
+            ("KeePassXC", os.path.join(prog_files, "KeePassXC", "KeePassXC.exe")),
+        ]
+        return [
+            {"name": name, "exe_path": path}
+            for name, path in candidates
+            if path and Path(path).exists()
+        ]

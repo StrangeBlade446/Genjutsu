@@ -78,10 +78,11 @@ class ProtectFolderBody(BaseModel):
     source_dir: str = Field(min_length=1)
     label: str | None = None
     assurance_level: int = Field(default=2, ge=1, le=3)
+    remove_originals: bool = False
 
 
 class UnlockFolderBody(BaseModel):
-    destination_dir: str = Field(min_length=1)
+    destination_dir: str | None = None
     challenge_id: str | None = None
     typed_text: str = ""
     key_events: list[dict[str, Any]] = Field(default_factory=list)
@@ -340,6 +341,7 @@ def build_cadence_router(hub: Hub) -> APIRouter:
                 source_dir=body.source_dir,
                 label=body.label,
                 assurance_level=body.assurance_level,
+                remove_originals=body.remove_originals,
             )
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
@@ -433,6 +435,11 @@ def build_cadence_router(hub: Hub) -> APIRouter:
     def list_apps(x_genjutsu_session: str | None = Header(default=None)):
         _require_unlocked_if_enabled(x_genjutsu_session)
         return {"apps": apps.list_apps()}
+
+    @router.get("/api/cadence/apps/discover")
+    def discover_apps(x_genjutsu_session: str | None = Header(default=None)):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        return {"apps": apps.discover_common_apps()}
 
     @router.post("/api/cadence/apps")
     def register_app(body: ProtectAppBody, x_genjutsu_session: str | None = Header(default=None)):

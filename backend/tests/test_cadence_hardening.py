@@ -240,5 +240,34 @@ def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tm
         assert client.post(f"/api/cadence/folders/{fid}/toggle-lock", json={"locked": False}).json()["locked"] is False
         dest_dir2 = tmp_path / "secret_dest2"
         assert client.post(f"/api/cadence/folders/{fid}/unlock", json={"destination_dir": str(dest_dir2)}).status_code == 200
+
+        # True Lock removes plaintext folder and restores to original_path when destination_dir omitted
+        true_src = tmp_path / "true_lock_src"
+        true_src.mkdir()
+        (true_src / "vaulted.txt").write_text("true lock secret", encoding="utf-8")
+        tl_res = client.post(
+            "/api/cadence/folders/protect",
+            json={"source_dir": str(true_src), "label": "TrueLock", "remove_originals": True},
+        )
+        assert tl_res.status_code == 200
+        assert tl_res.json()["originals_removed"] is True
+        assert not true_src.exists()
+        tl_id = tl_res.json()["folder_id"]
+        assert client.post(f"/api/cadence/folders/{tl_id}/toggle-lock", json={"locked": False}).status_code == 200
+        assert client.post(f"/api/cadence/folders/{tl_id}/unlock", json={}).status_code == 200
+        assert (true_src / "vaulted.txt").read_text(encoding="utf-8") == "true lock secret"
+
+        # Windows app discovery & lock toggle
+        disc = client.get("/api/cadence/apps/discover")
+        assert disc.status_code == 200
+        assert isinstance(disc.json()["apps"], list)
+        app_reg = client.post(
+            "/api/cadence/apps",
+            json={"name": "Notepad", "exe_path": r"C:\Windows\System32\notepad.exe"},
+        )
+        assert app_reg.status_code == 200
+        aid = app_reg.json()["app_id"]
+        assert app_reg.json()["locked"] is True
+        assert client.post(f"/api/cadence/apps/{aid}/toggle-lock", json={"locked": False}).json()["locked"] is False
     finally:
         vault.close()

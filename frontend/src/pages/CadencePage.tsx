@@ -24,6 +24,7 @@ import {
   calibrateCadenceSession,
   deleteCadenceProfile,
   deleteCadenceStylometry,
+  discoverProtectedApps,
   enrollCadence,
   fetchCadenceAuditLog,
   fetchCadenceEvaluation,
@@ -191,8 +192,10 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [folderPath, setFolderPath] = useState("");
   const [folderLabel, setFolderLabel] = useState("");
   const [restoreDest, setRestoreDest] = useState("");
+  const [removeOriginals, setRemoveOriginals] = useState(false);
   const [appName, setAppName] = useState("");
   const [appExe, setAppExe] = useState("");
+  const [discoveredApps, setDiscoveredApps] = useState<Array<{ name: string; exe_path: string }>>([]);
 
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1012,7 +1015,12 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 onClick={async () => {
                   setError(null);
                   try {
-                    await protectFolder(folderPath.trim(), folderLabel.trim() || undefined);
+                    await protectFolder(
+                      folderPath.trim(),
+                      folderLabel.trim() || undefined,
+                      2,
+                      removeOriginals
+                    );
                     setFolderPath("");
                     setFolderLabel("");
                     await refreshProfile();
@@ -1022,14 +1030,23 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 }}
                 className="gj-btn-primary shrink-0"
               >
-                Encrypt
+                Lock &amp; Encrypt
               </button>
             </div>
+            <label className="inline-flex items-center gap-2 text-[11px] text-[var(--gj-text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={removeOriginals}
+                onChange={(e) => setRemoveOriginals(e.target.checked)}
+                className="w-3.5 h-3.5 accent-[#C52B3A]"
+              />
+              <span>True Lock (remove plaintext folder after verified encryption)</span>
+            </label>
             <input
               type="text"
               value={restoreDest}
               onChange={(e) => setRestoreDest(e.target.value)}
-              placeholder="Restore destination path for unlock"
+              placeholder="Restore destination (optional — defaults to original path)"
               className="gj-input w-full px-3 py-1.5 font-mono"
             />
           </div>
@@ -1043,9 +1060,9 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    disabled={!restoreDest.trim()}
                     onClick={async () => {
                       setError(null);
+                      const dest = restoreDest.trim() || f.original_path;
                       if (f.locked && profile?.enrolled) {
                         try {
                           const ch = await issueCadenceChallenge(f.assurance_level || 2);
@@ -1056,7 +1073,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                             kind: "folder",
                             id: f.folder_id,
                             label: f.label,
-                            dest: restoreDest.trim(),
+                            dest,
                             challenge: ch,
                           });
                         } catch (e: any) {
@@ -1065,8 +1082,8 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                         return;
                       }
                       try {
-                        await unlockProtectedFolder(f.folder_id, restoreDest.trim());
-                        setStatusMsg(`Folder "${f.label}" decrypted to ${restoreDest.trim()}.`);
+                        await unlockProtectedFolder(f.folder_id, dest);
+                        setStatusMsg(`Folder "${f.label}" decrypted to ${dest}.`);
                         await refreshProfile();
                       } catch (e: any) {
                         setError(e?.message);
@@ -1148,6 +1165,37 @@ export const CadencePage: React.FC<CadencePageProps> = ({
               >
                 Protect
               </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  setError(null);
+                  const found = await discoverProtectedApps();
+                  setDiscoveredApps(found);
+                }}
+                className="gj-btn-secondary py-1 px-2 min-h-0 text-[11px]"
+              >
+                Discover Windows Apps
+              </button>
+              {discoveredApps.map((da) => (
+                <button
+                  key={da.exe_path}
+                  type="button"
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      await registerProtectedApp(da.name, da.exe_path);
+                      await refreshProfile();
+                    } catch (e: any) {
+                      setError(e?.message);
+                    }
+                  }}
+                  className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] hover:border-[var(--gj-crimson)] cursor-pointer text-[11px]"
+                >
+                  + Lock {da.name}
+                </button>
+              ))}
             </div>
           </div>
           <div className="space-y-2 max-h-40 overflow-y-auto gj-scroll-thin text-xs">

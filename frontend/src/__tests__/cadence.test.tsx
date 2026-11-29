@@ -92,6 +92,8 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(enrolledHtml).toContain("Calibration Laboratory &amp; Security Evaluation");
     expect(enrolledHtml).toContain("Run Ablation &amp; Security Suite");
     expect(enrolledHtml).toContain("Strengthen Baseline (New Para)");
+    expect(enrolledHtml).toContain("True Lock");
+    expect(enrolledHtml).toContain("Discover Windows Apps");
   });
 
   it("renders CadenceLockScreen with challenge prompt, recovery option, and zero leaked similarity scores", () => {
