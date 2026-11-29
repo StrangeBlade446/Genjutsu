@@ -138,6 +138,14 @@ const AppContent: React.FC = () => {
   }, [isConnected, loadSources, refreshLockState]);
 
   useEffect(() => {
+    const onLockChanged = () => {
+      refreshLockState();
+    };
+    window.addEventListener("genjutsu-cadence-lock-changed", onLockChanged);
+    return () => window.removeEventListener("genjutsu-cadence-lock-changed", onLockChanged);
+  }, [refreshLockState]);
+
+  useEffect(() => {
     if (navigationType === "PUSH") {
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
     }

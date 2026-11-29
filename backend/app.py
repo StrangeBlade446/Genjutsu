@@ -401,7 +401,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=settings.app.allow_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "X-Genjutsu-Session"],
     )
 
     @app.middleware("http")
@@ -660,10 +660,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     frontend_dist = ROOT / "frontend" / "dist"
     if frontend_dist.exists():
-        app.mount("/", StaticFiles(directory=str(frontend_dist), html=True), name="ui")
+        assets_dir = frontend_dist / "assets"
+        if assets_dir.exists():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
         @app.get("/{full_path:path}")
         def spa(full_path: str):
+            if full_path.startswith("api/") or full_path == "api":
+                raise HTTPException(404)
+            candidate = (frontend_dist / full_path).resolve()
+            if full_path and str(candidate).startswith(str(frontend_dist.resolve())) and candidate.is_file():
+                return FileResponse(candidate)
             index = frontend_dist / "index.html"
             if index.exists():
                 return FileResponse(index)

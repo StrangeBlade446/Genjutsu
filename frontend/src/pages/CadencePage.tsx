@@ -973,7 +973,8 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 type="button"
                 onClick={async () => {
                   await logoutCadenceLock();
-                  window.location.reload();
+                  window.dispatchEvent(new Event("genjutsu-cadence-lock-changed"));
+                  await refreshProfile();
                 }}
                 className="gj-btn-secondary"
               >
