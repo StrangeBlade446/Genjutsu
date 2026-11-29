@@ -536,13 +536,63 @@ class ProtectedFolderManager:
     def get_folder(self, folder_id: str) -> dict[str, Any] | None:
         return self._load_index().get(folder_id)
 
+    def _encrypt_dir_to_vault(self, src: Path, folder_id: str) -> list[dict[str, Any]]:
+        enc_dir = self.root / folder_id
+        if enc_dir.exists():
+            shutil.rmtree(enc_dir, ignore_errors=True)
+        enc_dir.mkdir(parents=True, exist_ok=True)
+        manifest: list[dict[str, Any]] = []
+        for item in src.rglob("*"):
+            if item.is_symlink() or not item.is_file():
+                continue
+            rel = item.relative_to(src).as_posix()
+            raw_bytes = item.read_bytes()
+            aad = f"{folder_id}:{rel}".encode("utf-8")
+            token = self.vault.crypto.encrypt_bytes(raw_bytes, aad=aad)
+            out_name = f"{len(manifest):05d}.gjenc"
+            (enc_dir / out_name).write_text(token, encoding="utf-8")
+            manifest.append(
+                {
+                    "rel_path": rel,
+                    "enc_file": out_name,
+                    "size_bytes": len(raw_bytes),
+                    "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+                }
+            )
+        (enc_dir / "manifest.json").write_text(
+            self.vault.crypto.encrypt_bytes(
+                json.dumps(manifest).encode("utf-8"),
+                aad=f"{folder_id}:manifest".encode("utf-8"),
+            ),
+            encoding="utf-8",
+        )
+        return manifest
+
     def set_lock(self, folder_id: str, locked: bool) -> dict[str, Any]:
         idx = self._load_index()
         if folder_id not in idx:
             raise ValueError("Protected folder ID not found.")
-        idx[folder_id]["locked"] = bool(locked)
+        entry = idx[folder_id]
+        orig = Path(entry["original_path"])
+        if not locked:
+            # Toggling lock OFF from Genjutsu restores plaintext folder to original_path if missing
+            if not orig.exists():
+                self.unlock_folder_to(folder_id=folder_id, destination_dir=str(orig))
+                idx = self._load_index()
+                entry = idx[folder_id]
+            entry["locked"] = False
+        else:
+            # Toggling lock ON re-encrypts any updates and removes plaintext if True Lock is active
+            if orig.exists() and orig.is_dir():
+                manifest = self._encrypt_dir_to_vault(orig, folder_id)
+                entry["file_count"] = len(manifest)
+                if entry.get("originals_removed", True):
+                    shutil.rmtree(orig, ignore_errors=False)
+                    entry["originals_removed"] = True
+            entry["locked"] = True
+        idx[folder_id] = entry
         self._save_index(idx)
-        return idx[folder_id]
+        return entry
 
     def remove_protection(self, folder_id: str) -> bool:
         idx = self._load_index()
