@@ -467,35 +467,7 @@ class ProtectedFolderManager:
             None,
         )
         folder_id = existing_fid or uuid.uuid4().hex[:12]
-        enc_dir = self.root / folder_id
-        enc_dir.mkdir(parents=True, exist_ok=True)
-
-        manifest: list[dict[str, Any]] = []
-        for item in src.rglob("*"):
-            if item.is_symlink() or not item.is_file():
-                continue
-            rel = item.relative_to(src).as_posix()
-            raw_bytes = item.read_bytes()
-            aad = f"{folder_id}:{rel}".encode("utf-8")
-            token = self.vault.crypto.encrypt_bytes(raw_bytes, aad=aad)
-            out_name = f"{len(manifest):05d}.gjenc"
-            (enc_dir / out_name).write_text(token, encoding="utf-8")
-            manifest.append(
-                {
-                    "rel_path": rel,
-                    "enc_file": out_name,
-                    "size_bytes": len(raw_bytes),
-                    "sha256": hashlib.sha256(raw_bytes).hexdigest(),
-                }
-            )
-
-        (enc_dir / "manifest.json").write_text(
-            self.vault.crypto.encrypt_bytes(
-                json.dumps(manifest).encode("utf-8"),
-                aad=f"{folder_id}:manifest".encode("utf-8"),
-            ),
-            encoding="utf-8",
-        )
+        manifest, file_count, dir_count = self._encrypt_dir_to_vault(src, folder_id)
 
         originals_removed = False
         if remove_originals:
@@ -512,7 +484,8 @@ class ProtectedFolderManager:
             "label": label or src.name,
             "original_path": str(src),
             "assurance_level": max(1, min(3, assurance_level)),
-            "file_count": len(manifest),
+            "file_count": file_count,
+            "dir_count": dir_count,
             "locked": True,
             "originals_removed": originals_removed,
             "protection_type": "authenticated_encrypted_vault",
@@ -550,6 +523,9 @@ class ProtectedFolderManager:
             target = (dest / rel).resolve()
             if not str(target).startswith(str(dest)):
                 raise ValueError(f"Blocked unsafe relative path '{rel}'.")
+            if rec.get("is_dir"):
+                target.mkdir(parents=True, exist_ok=True)
+                continue
             target.parent.mkdir(parents=True, exist_ok=True)
             token = (enc_dir / rec["enc_file"]).read_text(encoding="utf-8")
             plain = self.vault.crypto.decrypt_bytes(
@@ -570,29 +546,39 @@ class ProtectedFolderManager:
     def get_folder(self, folder_id: str) -> dict[str, Any] | None:
         return self._load_index().get(folder_id)
 
-    def _encrypt_dir_to_vault(self, src: Path, folder_id: str) -> list[dict[str, Any]]:
+    def _encrypt_dir_to_vault(self, src: Path, folder_id: str) -> tuple[list[dict[str, Any]], int, int]:
         enc_dir = self.root / folder_id
         if enc_dir.exists():
             shutil.rmtree(enc_dir, ignore_errors=True)
         enc_dir.mkdir(parents=True, exist_ok=True)
         manifest: list[dict[str, Any]] = []
-        for item in src.rglob("*"):
-            if item.is_symlink() or not item.is_file():
+        file_count = 0
+        dir_count = 0
+        for item in sorted(src.rglob("*")):
+            if item.is_symlink():
                 continue
             rel = item.relative_to(src).as_posix()
+            if item.is_dir():
+                manifest.append({"rel_path": rel, "is_dir": True})
+                dir_count += 1
+                continue
+            if not item.is_file():
+                continue
             raw_bytes = item.read_bytes()
             aad = f"{folder_id}:{rel}".encode("utf-8")
             token = self.vault.crypto.encrypt_bytes(raw_bytes, aad=aad)
-            out_name = f"{len(manifest):05d}.gjenc"
+            out_name = f"{file_count:05d}.gjenc"
             (enc_dir / out_name).write_text(token, encoding="utf-8")
             manifest.append(
                 {
                     "rel_path": rel,
+                    "is_dir": False,
                     "enc_file": out_name,
                     "size_bytes": len(raw_bytes),
                     "sha256": hashlib.sha256(raw_bytes).hexdigest(),
                 }
             )
+            file_count += 1
         (enc_dir / "manifest.json").write_text(
             self.vault.crypto.encrypt_bytes(
                 json.dumps(manifest).encode("utf-8"),
@@ -600,7 +586,7 @@ class ProtectedFolderManager:
             ),
             encoding="utf-8",
         )
-        return manifest
+        return manifest, file_count, dir_count
 
     def set_lock(self, folder_id: str, locked: bool) -> dict[str, Any]:
         idx = self._load_index()
@@ -617,8 +603,9 @@ class ProtectedFolderManager:
         else:
             # Toggling lock ON re-encrypts any updates and removes plaintext if True Lock is active
             if orig.exists() and orig.is_dir():
-                manifest = self._encrypt_dir_to_vault(orig, folder_id)
-                entry["file_count"] = len(manifest)
+                _, file_count, dir_count = self._encrypt_dir_to_vault(orig, folder_id)
+                entry["file_count"] = file_count
+                entry["dir_count"] = dir_count
                 if entry.get("originals_removed", True):
                     try:
                         shutil.rmtree(orig, ignore_errors=False)

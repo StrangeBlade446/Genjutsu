@@ -241,9 +241,11 @@ def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tm
         dest_dir2 = tmp_path / "secret_dest2"
         assert client.post(f"/api/cadence/folders/{fid}/unlock", json={"destination_dir": str(dest_dir2)}).status_code == 200
 
-        # True Lock removes plaintext folder and restores to original_path when destination_dir omitted
+        # True Lock removes plaintext folder (including nested empty subfolders) and restores on unlock
         true_src = tmp_path / "true_lock_src"
         true_src.mkdir()
+        (true_src / "New folder").mkdir()
+        (true_src / "New folder" / "Deep").mkdir()
         (true_src / "vaulted.txt").write_text("true lock secret", encoding="utf-8")
         tl_res = client.post(
             "/api/cadence/folders/protect",
@@ -251,11 +253,13 @@ def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tm
         )
         assert tl_res.status_code == 200
         assert tl_res.json()["originals_removed"] is True
+        assert tl_res.json()["dir_count"] == 2
         assert not true_src.exists()
         tl_id = tl_res.json()["folder_id"]
         assert client.post(f"/api/cadence/folders/{tl_id}/toggle-lock", json={"locked": False}).status_code == 200
         assert client.post(f"/api/cadence/folders/{tl_id}/unlock", json={}).status_code == 200
         assert (true_src / "vaulted.txt").read_text(encoding="utf-8") == "true lock secret"
+        assert (true_src / "New folder" / "Deep").is_dir()
 
         # Re-lock with True Lock and verify DELETE (Restore & Remove) restores plaintext before deleting vault
         assert client.post(f"/api/cadence/folders/{tl_id}/toggle-lock", json={"locked": True}).status_code == 200
