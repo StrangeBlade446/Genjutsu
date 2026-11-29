@@ -1136,12 +1136,21 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                   <button
                     type="button"
                     onClick={async () => {
-                      await removeFolderProtection(f.folder_id);
-                      await refreshProfile();
+                      setError(null);
+                      setFolderFeedback(null);
+                      try {
+                        await removeFolderProtection(f.folder_id);
+                        setFolderFeedback(`Restored "${f.label}" to disk and removed vault lock.`);
+                        await refreshProfile();
+                      } catch (e: any) {
+                        const msg = e?.message || "Failed to remove folder protection.";
+                        setFolderFeedback(`Error: ${msg}`);
+                        setError(msg);
+                      }
                     }}
                     className="gj-btn-secondary py-1 px-2 min-h-0 text-[var(--gj-crimson)]"
                   >
-                    Remove
+                    Restore &amp; Remove
                   </button>
                 </div>
               </div>

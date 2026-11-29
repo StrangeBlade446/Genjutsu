@@ -597,6 +597,13 @@ class ProtectedFolderManager:
         idx = self._load_index()
         if folder_id not in idx:
             return False
+        entry = idx[folder_id]
+        orig = Path(entry["original_path"])
+        # Critical data-safety invariant: always restore encrypted files back to original_path
+        # before deleting the vault archive if originals were removed or the folder is missing.
+        if entry.get("originals_removed") or not orig.exists():
+            self.unlock_folder_to(folder_id=folder_id, destination_dir=str(orig))
+            idx = self._load_index()
         idx.pop(folder_id, None)
         self._save_index(idx)
         enc_dir = self.root / folder_id

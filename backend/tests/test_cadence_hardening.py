@@ -257,6 +257,12 @@ def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tm
         assert client.post(f"/api/cadence/folders/{tl_id}/unlock", json={}).status_code == 200
         assert (true_src / "vaulted.txt").read_text(encoding="utf-8") == "true lock secret"
 
+        # Re-lock with True Lock and verify DELETE (Restore & Remove) restores plaintext before deleting vault
+        assert client.post(f"/api/cadence/folders/{tl_id}/toggle-lock", json={"locked": True}).status_code == 200
+        assert not true_src.exists()
+        assert client.delete(f"/api/cadence/folders/{tl_id}").status_code == 200
+        assert (true_src / "vaulted.txt").read_text(encoding="utf-8") == "true lock secret"
+
         # Windows app discovery & lock toggle
         disc = client.get("/api/cadence/apps/discover")
         assert disc.status_code == 200
