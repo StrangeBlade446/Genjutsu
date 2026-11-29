@@ -53,6 +53,8 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(emptyHtml).toContain("Zero Plaintext Stored");
     expect(emptyHtml).toContain("Not enrolled yet");
     expect(emptyHtml).toContain("does not infer spelling or grammatical intent");
+    expect(emptyHtml).toContain("Reference Paragraph — Round 1 of 3");
+    expect(emptyHtml).toContain("The quick signal checks Shift-case rhythm");
 
     const enrolledHtml = renderToStaticMarkup(
       <MemoryRouter>

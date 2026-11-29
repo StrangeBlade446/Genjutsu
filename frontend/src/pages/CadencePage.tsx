@@ -144,9 +144,9 @@ export function computeLiveCadenceStats(
 }
 
 const CALIBRATION_PROMPTS = [
-  "Round 1: Type naturally using your usual Shift and punctuation keys (8+ keystrokes)...",
-  "Round 2: Mix letters, numbers (top row or numpad), and sweep your cursor across the pad...",
-  "Round 3: Include a Shift-capitalized phrase and press Enter when finished...",
+  "The quick signal checks Shift-case rhythm, 24-hour timestamps, and steady keystroke flow across normal sentences.",
+  "Local encryption protects 100% of your behavioral profile without saving any passwords, pins, or raw typed words.",
+  "After completing 3 rounds of natural typing, Cadence builds your Provisional baseline for passwordless verification.",
 ];
 
 interface CadencePageProps {
@@ -187,7 +187,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [padTextCount, setPadTextCount] = useState(0);
+  const [padText, setPadText] = useState("");
 
   const downMap = useRef<Record<string, { downTs: number; key_class: string; is_shortcut: boolean }>>({});
   const lastUpTs = useRef<number | null>(null);
@@ -234,7 +234,6 @@ export const CadencePage: React.FC<CadencePageProps> = ({
     const dwellMs = Math.max(5, now - rec.downTs);
     const flightMs = lastUpTs.current !== null ? rec.downTs - lastUpTs.current : null;
     lastUpTs.current = now;
-    setPadTextCount((c) => c + 1);
     setLastKeyBadge(`${rec.key_class} • dwell ${Math.round(dwellMs)}ms`);
     setActiveKeys((prev) => [
       ...prev,
@@ -281,28 +280,32 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const commitRoundSample = () => {
     setError(null);
     if (activeKeys.length < 8) {
-      setError("Capture at least 8 timing keystrokes in the calibration pad first.");
+      setError("Type the reference paragraph (at least 8 timing keystrokes) before staging this round.");
       return;
     }
     setSamples((prev) => [...prev, { key_events: activeKeys, mouse_events: activeMouse }]);
     setActiveKeys([]);
     setActiveMouse([]);
-    setPadTextCount(0);
+    setPadText("");
   };
 
   const handleEnroll = async () => {
+    const payload =
+      activeKeys.length >= 8
+        ? [...samples, { key_events: activeKeys, mouse_events: activeMouse }]
+        : samples;
+    if (payload.length < 3) {
+      setError(`Complete all 3 registration rounds first (${payload.length}/3 rounds ready).`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const payload =
-        activeKeys.length >= 8
-          ? [...samples, { key_events: activeKeys, mouse_events: activeMouse }]
-          : samples;
       await enrollCadence(consented, payload);
       setSamples([]);
       setActiveKeys([]);
       setActiveMouse([]);
-      setPadTextCount(0);
+      setPadText("");
       setStatusMsg("Provisional Cadence baseline enrolled & encrypted in Vault.");
       await refreshProfile();
     } catch (e: any) {
@@ -415,9 +418,37 @@ export const CadencePage: React.FC<CadencePageProps> = ({
             </div>
           </div>
 
-          <p className="text-xs text-[var(--gj-text-secondary)]">
-            {CALIBRATION_PROMPTS[Math.min(samples.length, CALIBRATION_PROMPTS.length - 1)]}
-          </p>
+          <div className="gj-card-muted p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--gj-text-muted)]">
+              <span>
+                Reference Paragraph — Round {Math.min(samples.length + 1, CALIBRATION_PROMPTS.length)} of{" "}
+                {CALIBRATION_PROMPTS.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {CALIBRATION_PROMPTS.map((_, idx) => {
+                  const staged = idx < samples.length;
+                  const active = idx === samples.length;
+                  return (
+                    <span
+                      key={idx}
+                      className={`px-2 py-0.5 rounded border text-[11px] ${
+                        staged
+                          ? "bg-[var(--gj-emerald-soft)] border-[var(--gj-emerald)]/40 text-[var(--gj-emerald)]"
+                          : active
+                          ? "bg-[var(--gj-crimson-soft)] border-[var(--gj-crimson)]/40 text-[var(--gj-crimson)]"
+                          : "bg-black/20 border-[var(--gj-border)] text-[var(--gj-text-muted)]"
+                      }`}
+                    >
+                      {staged ? `✓ R${idx + 1}` : `R${idx + 1}`}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="text-sm font-medium text-[var(--gj-text)] leading-relaxed select-none">
+              {CALIBRATION_PROMPTS[Math.min(samples.length, CALIBRATION_PROMPTS.length - 1)]}
+            </p>
+          </div>
 
           <label htmlFor="cadence-arena" className="visually-hidden">
             Behavioral Timing Arena
@@ -426,16 +457,21 @@ export const CadencePage: React.FC<CadencePageProps> = ({
             id="cadence-arena"
             rows={4}
             disabled={!consented && !profile?.enrolled}
-            value={"•".repeat(padTextCount)}
-            onChange={() => {}}
+            value={padText}
+            onChange={(e) => setPadText(e.target.value)}
+            onPaste={(e) => {
+              e.preventDefault();
+              setError("Copy-paste is disabled during calibration so your natural typing rhythm is measured.");
+            }}
+            onDrop={(e) => e.preventDefault()}
             onKeyDown={handleKeyDown}
             onKeyUp={handleKeyUp}
             placeholder={
               consented || profile?.enrolled
-                ? "Click here and type normally — characters are masked immediately while physical key class & timing are measured."
+                ? "Type the reference paragraph above naturally — text is visible locally while only keystroke timing & key classes are recorded."
                 : "Enable behavioral timing consent above to activate this pad."
             }
-            className="gj-input w-full p-3.5 text-sm font-mono resize-none tracking-widest"
+            className="gj-input w-full p-3.5 text-sm font-mono resize-none"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--gj-text-muted)]">
