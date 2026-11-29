@@ -55,6 +55,8 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(emptyHtml).toContain("does not infer spelling or grammatical intent");
     expect(emptyHtml).toContain("Reference Paragraph — Round 1 of 3");
     expect(emptyHtml).toContain("The quick signal checks Shift-case rhythm");
+    expect(emptyHtml).toContain("Typos are fine");
+    expect(emptyHtml).toContain("New Para");
 
     const enrolledHtml = renderToStaticMarkup(
       <MemoryRouter>
@@ -89,6 +91,7 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(enrolledHtml).toContain("Protected Applications");
     expect(enrolledHtml).toContain("Calibration Laboratory &amp; Security Evaluation");
     expect(enrolledHtml).toContain("Run Ablation &amp; Security Suite");
+    expect(enrolledHtml).toContain("Strengthen Baseline (New Para)");
   });
 
   it("renders CadenceLockScreen with challenge prompt, recovery option, and zero leaked similarity scores", () => {

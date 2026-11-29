@@ -15,28 +15,35 @@ import {
   RotateCcw,
   Sparkles,
   FlaskConical,
+  RefreshCw,
+  Unlock,
 } from "lucide-react";
 import {
+  CadenceChallenge,
   CadenceLockState,
+  calibrateCadenceSession,
   deleteCadenceProfile,
   deleteCadenceStylometry,
   enrollCadence,
   fetchCadenceAuditLog,
   fetchCadenceEvaluation,
   fetchCadenceLockState,
+  fetchCadenceParagraphs,
   fetchCadenceProfile,
   fetchProtectedApps,
   fetchProtectedFolders,
+  issueCadenceChallenge,
   launchProtectedApp,
   logoutCadenceLock,
   protectFolder,
   registerProtectedApp,
-  relockProtectedFolder,
   removeFolderProtection,
   removeProtectedApp,
   rollbackCadenceModel,
   setCadenceLockPolicy,
   setupCadenceRecovery,
+  toggleAppLock,
+  toggleFolderLock,
   unlockProtectedFolder,
   updateCadenceStylometry,
   verifyCadence,
@@ -191,12 +198,50 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [padText, setPadText] = useState("");
+  const [roundPrompts, setRoundPrompts] = useState<string[]>(CALIBRATION_PROMPTS);
+  const [focusReason, setFocusReason] = useState<string | null>(null);
+  const [strengthenMode, setStrengthenMode] = useState(false);
   const [evalReport, setEvalReport] = useState<any>(null);
   const [auditEntries, setAuditEntries] = useState<any[]>([]);
+  const [resourceChallenge, setResourceChallenge] = useState<{
+    kind: "folder" | "app";
+    id: string;
+    label: string;
+    dest?: string;
+    challenge: CadenceChallenge;
+  } | null>(null);
+  const [resTypedText, setResTypedText] = useState("");
+  const [resKeys, setResKeys] = useState<any[]>([]);
+  const [resMouse, setResMouse] = useState<any[]>([]);
+  const resDownMap = useRef<Record<string, { downTs: number; key_class: string; is_shortcut: boolean }>>({});
+  const resLastUpTs = useRef<number | null>(null);
 
   const downMap = useRef<Record<string, { downTs: number; key_class: string; is_shortcut: boolean }>>({});
   const lastUpTs = useRef<number | null>(null);
   const lastClickTs = useRef<number>(0);
+
+  const loadRandomParagraphs = useCallback(async (purpose: "enroll" | "strengthen") => {
+    try {
+      const count = purpose === "enroll" ? 3 : 1;
+      const res = await fetchCadenceParagraphs(count, purpose);
+      if (res.paragraphs?.length) {
+        if (purpose === "enroll") {
+          setRoundPrompts(res.paragraphs.map((x) => x.paragraph));
+          setFocusReason(null);
+          setStrengthenMode(false);
+        } else {
+          setRoundPrompts([res.paragraphs[0].paragraph, ...CALIBRATION_PROMPTS.slice(1)]);
+          setFocusReason(res.paragraphs[0].focus_reason || null);
+          setStrengthenMode(true);
+        }
+        setPadText("");
+        setActiveKeys([]);
+        setActiveMouse([]);
+      }
+    } catch {
+      // Fallback to built-in CALIBRATION_PROMPTS
+    }
+  }, []);
 
   const refreshProfile = useCallback(async () => {
     setError(null);
@@ -213,10 +258,13 @@ export const CadencePage: React.FC<CadencePageProps> = ({
       setFolders(fList);
       setApps(aList);
       setAuditEntries(auditList);
+      if (!p?.enrolled) {
+        loadRandomParagraphs("enroll");
+      }
     } catch (e: any) {
       setError(e?.message || "Failed to fetch Cadence behavioral profile.");
     }
-  }, []);
+  }, [loadRandomParagraphs]);
 
   useEffect(() => {
     if (autoLoad) {
@@ -428,33 +476,50 @@ export const CadencePage: React.FC<CadencePageProps> = ({
           <div className="gj-card-muted p-3.5 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--gj-text-muted)]">
               <span>
-                Reference Paragraph — Round {Math.min(samples.length + 1, CALIBRATION_PROMPTS.length)} of{" "}
-                {CALIBRATION_PROMPTS.length}
+                {strengthenMode
+                  ? "Strengthen Baseline — Random Tailored Paragraph"
+                  : `Reference Paragraph — Round ${Math.min(samples.length + 1, roundPrompts.length)} of ${roundPrompts.length}`}
               </span>
               <div className="flex items-center gap-1.5">
-                {CALIBRATION_PROMPTS.map((_, idx) => {
-                  const staged = idx < samples.length;
-                  const active = idx === samples.length;
-                  return (
-                    <span
-                      key={idx}
-                      className={`px-2 py-0.5 rounded border text-[11px] ${
-                        staged
-                          ? "bg-[var(--gj-emerald-soft)] border-[var(--gj-emerald)]/40 text-[var(--gj-emerald)]"
-                          : active
-                          ? "bg-[var(--gj-crimson-soft)] border-[var(--gj-crimson)]/40 text-[var(--gj-crimson)]"
-                          : "bg-black/20 border-[var(--gj-border)] text-[var(--gj-text-muted)]"
-                      }`}
-                    >
-                      {staged ? `✓ R${idx + 1}` : `R${idx + 1}`}
-                    </span>
-                  );
-                })}
+                {!strengthenMode &&
+                  roundPrompts.map((_, idx) => {
+                    const staged = idx < samples.length;
+                    const active = idx === samples.length;
+                    return (
+                      <span
+                        key={idx}
+                        className={`px-2 py-0.5 rounded border text-[11px] ${
+                          staged
+                            ? "bg-[var(--gj-emerald-soft)] border-[var(--gj-emerald)]/40 text-[var(--gj-emerald)]"
+                            : active
+                            ? "bg-[var(--gj-crimson-soft)] border-[var(--gj-crimson)]/40 text-[var(--gj-crimson)]"
+                            : "bg-black/20 border-[var(--gj-border)] text-[var(--gj-text-muted)]"
+                        }`}
+                      >
+                        {staged ? `✓ R${idx + 1}` : `R${idx + 1}`}
+                      </span>
+                    );
+                  })}
+                <button
+                  type="button"
+                  onClick={() => loadRandomParagraphs(strengthenMode ? "strengthen" : "enroll")}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--gj-border)] hover:text-[var(--gj-text)] cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                  <span>New Para</span>
+                </button>
               </div>
             </div>
             <p className="text-sm font-medium text-[var(--gj-text)] leading-relaxed select-none">
-              {CALIBRATION_PROMPTS[Math.min(samples.length, CALIBRATION_PROMPTS.length - 1)]}
+              {strengthenMode
+                ? roundPrompts[0]
+                : roundPrompts[Math.min(samples.length, roundPrompts.length - 1)]}
             </p>
+            <div className="text-[11px] text-[var(--gj-text-muted)]">
+              {focusReason
+                ? `Focus: ${focusReason} • Typos are fine — just type the whole paragraph.`
+                : "Typos are fine — you do not have to be accurate, just type the whole paragraph naturally."}
+            </div>
           </div>
 
           <label htmlFor="cadence-arena" className="visually-hidden">
@@ -515,14 +580,50 @@ export const CadencePage: React.FC<CadencePageProps> = ({
             </button>
 
             {profile?.enrolled && (
-              <button
-                type="button"
-                disabled={busy || (activeKeys.length < 12 && activeMouse.length < 12)}
-                onClick={handleVerifyLive}
-                className="gj-btn-secondary border-[var(--gj-crimson)] text-[var(--gj-crimson)]"
-              >
-                Verify Live Session ({activeKeys.length}k / {activeMouse.length}m)
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busy || (activeKeys.length < 12 && activeMouse.length < 12)}
+                  onClick={handleVerifyLive}
+                  className="gj-btn-secondary border-[var(--gj-crimson)] text-[var(--gj-crimson)]"
+                >
+                  Verify Live Session ({activeKeys.length}k / {activeMouse.length}m)
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => loadRandomParagraphs("strengthen")}
+                  className="gj-btn-secondary"
+                >
+                  Strengthen Baseline (New Para)
+                </button>
+                {strengthenMode && (
+                  <button
+                    type="button"
+                    disabled={busy || activeKeys.length < 12}
+                    onClick={async () => {
+                      setBusy(true);
+                      setError(null);
+                      try {
+                        await calibrateCadenceSession(activeKeys, activeMouse);
+                        setStatusMsg("Baseline strengthened with new session.");
+                        setActiveKeys([]);
+                        setActiveMouse([]);
+                        setPadText("");
+                        await refreshProfile();
+                        await loadRandomParagraphs("strengthen");
+                      } catch (e: any) {
+                        setError(e?.message || "Failed to strengthen baseline.");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="gj-btn-primary"
+                  >
+                    Save Strengthen Session ({activeKeys.length}k)
+                  </button>
+                )}
+              </>
             )}
           </div>
 
@@ -943,22 +1044,52 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     type="button"
                     disabled={!restoreDest.trim()}
                     onClick={async () => {
-                      await unlockProtectedFolder(f.folder_id, restoreDest.trim());
-                      await refreshProfile();
+                      setError(null);
+                      if (f.locked && profile?.enrolled) {
+                        try {
+                          const ch = await issueCadenceChallenge(f.assurance_level || 2);
+                          setResTypedText("");
+                          setResKeys([]);
+                          setResMouse([]);
+                          setResourceChallenge({
+                            kind: "folder",
+                            id: f.folder_id,
+                            label: f.label,
+                            dest: restoreDest.trim(),
+                            challenge: ch,
+                          });
+                        } catch (e: any) {
+                          setError(e?.message);
+                        }
+                        return;
+                      }
+                      try {
+                        await unlockProtectedFolder(f.folder_id, restoreDest.trim());
+                        setStatusMsg(`Folder "${f.label}" decrypted to ${restoreDest.trim()}.`);
+                        await refreshProfile();
+                      } catch (e: any) {
+                        setError(e?.message);
+                      }
                     }}
                     className="gj-btn-secondary py-1 px-2 min-h-0"
                   >
-                    Decrypt to Dest
+                    {f.locked && profile?.enrolled ? "Type Para to Open" : "Decrypt to Dest"}
                   </button>
                   <button
                     type="button"
                     onClick={async () => {
-                      await relockProtectedFolder(f.folder_id);
-                      await refreshProfile();
+                      setError(null);
+                      try {
+                        await toggleFolderLock(f.folder_id, !f.locked);
+                        await refreshProfile();
+                      } catch (e: any) {
+                        setError(e?.message);
+                      }
                     }}
-                    className="gj-btn-secondary py-1 px-2 min-h-0"
+                    className="gj-btn-secondary py-1 px-2 min-h-0 inline-flex items-center gap-1"
                   >
-                    Relock
+                    <Unlock className="w-3 h-3" aria-hidden="true" />
+                    <span>{f.locked ? "Toggle Lock Off" : "Toggle Lock On"}</span>
                   </button>
                   <button
                     type="button"
@@ -1019,41 +1150,80 @@ export const CadencePage: React.FC<CadencePageProps> = ({
             </div>
           </div>
           <div className="space-y-2 max-h-40 overflow-y-auto gj-scroll-thin text-xs">
-            {apps.map((a) => (
-              <div key={a.app_id} className="gj-card-muted p-2.5 space-y-1">
-                <div className="flex justify-between font-bold">
-                  <span>{a.name}</span>
-                  <span className="gj-pill bg-[var(--gj-surface)]">Launcher Mode</span>
+            {apps.map((a) => {
+              const isLocked = a.locked !== false;
+              return (
+                <div key={a.app_id} className="gj-card-muted p-2.5 space-y-1">
+                  <div className="flex justify-between font-bold">
+                    <span>{a.name}</span>
+                    <span className="gj-pill bg-[var(--gj-surface)]">
+                      {isLocked ? "Locked" : "Unlocked"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[var(--gj-text-muted)]">{a.limitation}</div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setError(null);
+                        if (isLocked && profile?.enrolled) {
+                          try {
+                            const ch = await issueCadenceChallenge(1);
+                            setResTypedText("");
+                            setResKeys([]);
+                            setResMouse([]);
+                            setResourceChallenge({
+                              kind: "app",
+                              id: a.app_id,
+                              label: a.name,
+                              challenge: ch,
+                            });
+                          } catch (e: any) {
+                            setError(e?.message);
+                          }
+                          return;
+                        }
+                        try {
+                          await launchProtectedApp(a.app_id);
+                          setStatusMsg(`Launched ${a.name}.`);
+                        } catch (e: any) {
+                          setError(e?.message);
+                        }
+                      }}
+                      className="gj-btn-secondary py-1 px-2 min-h-0"
+                    >
+                      {isLocked && profile?.enrolled ? "Type Para to Open" : "Launch via Cadence"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setError(null);
+                        try {
+                          await toggleAppLock(a.app_id, !isLocked);
+                          await refreshProfile();
+                        } catch (e: any) {
+                          setError(e?.message);
+                        }
+                      }}
+                      className="gj-btn-secondary py-1 px-2 min-h-0 inline-flex items-center gap-1"
+                    >
+                      <Unlock className="w-3 h-3" aria-hidden="true" />
+                      <span>{isLocked ? "Toggle Lock Off" : "Toggle Lock On"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await removeProtectedApp(a.app_id);
+                        await refreshProfile();
+                      }}
+                      className="gj-btn-secondary py-1 px-2 min-h-0 text-[var(--gj-crimson)]"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
-                <div className="text-[11px] text-[var(--gj-text-muted)]">{a.limitation}</div>
-                <div className="flex gap-1.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      setError(null);
-                      try {
-                        await launchProtectedApp(a.app_id);
-                      } catch (e: any) {
-                        setError(e?.message);
-                      }
-                    }}
-                    className="gj-btn-secondary py-1 px-2 min-h-0"
-                  >
-                    Launch via Cadence
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await removeProtectedApp(a.app_id);
-                      await refreshProfile();
-                    }}
-                    className="gj-btn-secondary py-1 px-2 min-h-0 text-[var(--gj-crimson)]"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>
@@ -1199,6 +1369,126 @@ export const CadencePage: React.FC<CadencePageProps> = ({
           </div>
         )}
       </section>
+
+      {resourceChallenge && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Unlock Protected Resource"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="gj-hud-panel max-w-xl w-full p-6 space-y-4 text-xs">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--gj-border-subtle)]">
+              <div>
+                <div className="gj-eyebrow">CADENCE RESOURCE UNLOCK</div>
+                <h3 className="text-lg font-extrabold text-[var(--gj-text)]">
+                  Type the Random Paragraph to Open {resourceChallenge.label}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResourceChallenge(null)}
+                className="gj-btn-secondary py-1 px-2.5 min-h-0"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="gj-card-muted p-3.5 space-y-1.5">
+              <p className="text-sm font-medium text-[var(--gj-text)] leading-relaxed select-none">
+                {resourceChallenge.challenge.paragraph}
+              </p>
+              <div className="text-[11px] text-[var(--gj-text-muted)]">
+                Typos are fine — just type the whole paragraph naturally (paste disabled).
+              </div>
+            </div>
+            <textarea
+              rows={3}
+              value={resTypedText}
+              onChange={(e) => setResTypedText(e.target.value)}
+              onPaste={(e) => {
+                e.preventDefault();
+                setError("Copy-paste is disabled during resource unlock.");
+              }}
+              onKeyDown={(e) => {
+                if (e.repeat) return;
+                const mapped = mapPhysicalKeyClass(e.code, e.ctrlKey, e.altKey);
+                resDownMap.current[e.code] = { downTs: performance.now(), ...mapped };
+              }}
+              onKeyUp={(e) => {
+                const now = performance.now();
+                const rec = resDownMap.current[e.code];
+                if (!rec) return;
+                delete resDownMap.current[e.code];
+                const dwellMs = Math.max(5, now - rec.downTs);
+                const flightMs = resLastUpTs.current !== null ? rec.downTs - resLastUpTs.current : null;
+                resLastUpTs.current = now;
+                setResKeys((prev) => [
+                  ...prev,
+                  {
+                    key_class: rec.key_class,
+                    dwell_ms: Number(dwellMs.toFixed(2)),
+                    flight_ms: flightMs !== null ? Number(flightMs.toFixed(2)) : null,
+                    down_ts: Number(rec.downTs.toFixed(2)),
+                    is_shortcut: rec.is_shortcut,
+                  },
+                ]);
+              }}
+              onPointerMove={(e) => {
+                setResMouse((prev) => [
+                  ...prev.slice(-60),
+                  {
+                    event_type: "move",
+                    ts: Number(performance.now().toFixed(2)),
+                    x: Math.round(e.clientX),
+                    y: Math.round(e.clientY),
+                    button_down: e.buttons > 0,
+                  },
+                ]);
+              }}
+              placeholder="Type the paragraph above..."
+              className="gj-input w-full p-3 text-sm font-mono resize-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={busy || resKeys.length < 10}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  try {
+                    const payload = {
+                      challenge_id: resourceChallenge.challenge.challenge_id,
+                      typed_text: resTypedText,
+                      key_events: resKeys,
+                      mouse_events: resMouse,
+                    };
+                    if (resourceChallenge.kind === "folder") {
+                      await unlockProtectedFolder(
+                        resourceChallenge.id,
+                        resourceChallenge.dest || "",
+                        payload
+                      );
+                      setStatusMsg(`Folder "${resourceChallenge.label}" unlocked & decrypted.`);
+                    } else {
+                      await launchProtectedApp(resourceChallenge.id, payload);
+                      setStatusMsg(`Launched "${resourceChallenge.label}" after Cadence verification.`);
+                    }
+                    setResourceChallenge(null);
+                    await refreshProfile();
+                  } catch (e: any) {
+                    setError(e?.message || "Cadence verification failed.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="gj-btn-primary"
+              >
+                {busy ? "Verifying..." : "Verify & Open"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

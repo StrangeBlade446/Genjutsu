@@ -183,7 +183,9 @@ export const CadenceLockScreen: React.FC<CadenceLockScreenProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between text-[11px] font-mono text-[var(--gj-text-muted)]">
-                <label htmlFor="cadence-lock-input">Type the paragraph naturally (paste disabled)</label>
+                <label htmlFor="cadence-lock-input">
+                  Type the whole paragraph naturally — typos are fine (paste disabled)
+                </label>
                 <span>{progressPct}% complete</span>
               </div>
               <textarea

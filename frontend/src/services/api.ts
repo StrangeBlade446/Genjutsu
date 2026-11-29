@@ -957,15 +957,38 @@ export async function protectFolder(sourceDir: string, label?: string, assurance
   return res.json();
 }
 
-export async function unlockProtectedFolder(folderId: string, destinationDir: string): Promise<any> {
+export async function unlockProtectedFolder(
+  folderId: string,
+  destinationDir: string,
+  challenge?: {
+    challenge_id: string;
+    typed_text: string;
+    key_events: any[];
+    mouse_events: any[];
+    paste_detected?: boolean;
+  }
+): Promise<any> {
   const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}/unlock`, {
     method: "POST",
     headers: sessionHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ destination_dir: destinationDir }),
+    body: JSON.stringify({ destination_dir: destinationDir, ...(challenge || {}) }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to unlock folder");
+  }
+  return res.json();
+}
+
+export async function toggleFolderLock(folderId: string, locked: boolean): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}/toggle-lock`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ locked }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to toggle folder lock");
   }
   return res.json();
 }
@@ -1008,14 +1031,37 @@ export async function registerProtectedApp(name: string, exePath: string, reques
   return res.json();
 }
 
-export async function launchProtectedApp(appId: string): Promise<any> {
+export async function launchProtectedApp(
+  appId: string,
+  challenge?: {
+    challenge_id: string;
+    typed_text: string;
+    key_events: any[];
+    mouse_events: any[];
+    paste_detected?: boolean;
+  }
+): Promise<any> {
   const res = await fetch(`${API_BASE}/api/cadence/apps/${encodeURIComponent(appId)}/launch`, {
     method: "POST",
-    headers: sessionHeaders(),
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify(challenge || {}),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.detail || "Failed to launch application");
+  }
+  return res.json();
+}
+
+export async function toggleAppLock(appId: string, locked: boolean): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps/${encodeURIComponent(appId)}/toggle-lock`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ locked }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to toggle application lock");
   }
   return res.json();
 }
@@ -1044,4 +1090,38 @@ export async function fetchCadenceAuditLog(): Promise<any[]> {
   if (!res.ok) return [];
   const data = await res.json();
   return data.entries || [];
+}
+
+export async function fetchCadenceParagraphs(
+  count = 3,
+  purpose: "enroll" | "strengthen" = "enroll"
+): Promise<{ purpose: string; paragraphs: Array<{ paragraph: string; focus_reason: string }> }> {
+  const res = await fetch(
+    `${API_BASE}/api/cadence/paragraphs?count=${encodeURIComponent(String(count))}&purpose=${encodeURIComponent(purpose)}`,
+    { headers: sessionHeaders() }
+  );
+  if (!res.ok) throw new Error("Failed to fetch randomized paragraphs");
+  return res.json();
+}
+
+export async function calibrateCadenceSession(
+  keyEvents: any[],
+  mouseEvents: any[],
+  styleText?: string
+): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/calibrate`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({
+      authorized: true,
+      key_events: keyEvents,
+      mouse_events: mouseEvents,
+      style_text: styleText || null,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to strengthen Cadence baseline");
+  }
+  return res.json();
 }

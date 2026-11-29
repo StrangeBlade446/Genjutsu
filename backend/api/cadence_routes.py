@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.cadence import CadenceEngine, CadenceTelemetryError
+from backend.cadence.challenges import generate_random_paragraphs
 from backend.cadence.experiments import run_ablation_and_security_suite
 from backend.cadence.lock import (
     CadenceLockService,
@@ -81,6 +82,23 @@ class ProtectFolderBody(BaseModel):
 
 class UnlockFolderBody(BaseModel):
     destination_dir: str = Field(min_length=1)
+    challenge_id: str | None = None
+    typed_text: str = ""
+    key_events: list[dict[str, Any]] = Field(default_factory=list)
+    mouse_events: list[dict[str, Any]] = Field(default_factory=list)
+    paste_detected: bool = False
+
+
+class ToggleLockBody(BaseModel):
+    locked: bool
+
+
+class LaunchAppBody(BaseModel):
+    challenge_id: str | None = None
+    typed_text: str = ""
+    key_events: list[dict[str, Any]] = Field(default_factory=list)
+    mouse_events: list[dict[str, Any]] = Field(default_factory=list)
+    paste_detected: bool = False
 
 
 class ProtectAppBody(BaseModel):
@@ -113,6 +131,21 @@ def build_cadence_router(hub: Hub) -> APIRouter:
     def cadence_profile():
         status = engine.get_profile_status(hub.identity.user_sid)
         return {**status, "account_name": hub.identity.account_name}
+
+    @router.get("/api/cadence/paragraphs")
+    def cadence_paragraphs(count: int = 3, purpose: str = "enroll"):
+        focus_groups: list[str] = []
+        if purpose == "strengthen":
+            prof = engine.get_profile_status(hub.identity.user_sid)
+            avail = set(prof.get("available_groups", []))
+            if "alternative_keys" not in avail:
+                focus_groups.append("alternative_keys")
+            elif "modifier_preferences" not in avail:
+                focus_groups.append("modifier_preferences")
+        return {
+            "purpose": purpose,
+            "paragraphs": generate_random_paragraphs(count=count, focus_groups=focus_groups),
+        }
 
     @router.post("/api/cadence/enroll")
     def cadence_enroll(body: CadenceEnrollBody):
@@ -311,6 +344,38 @@ def build_cadence_router(hub: Hub) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
+    def _verify_resource_challenge_if_locked(
+        *,
+        is_locked: bool,
+        challenge_id: str | None,
+        typed_text: str,
+        key_events: list[dict[str, Any]],
+        mouse_events: list[dict[str, Any]],
+        paste_detected: bool,
+        assurance_level: int = 2,
+    ) -> None:
+        if not is_locked:
+            return
+        prof = engine.get_profile_status(hub.identity.user_sid)
+        if not prof.get("enrolled"):
+            return
+        if not challenge_id:
+            raise HTTPException(
+                401,
+                "This resource is Cadence-locked. Type the random paragraph challenge or toggle the lock off in Genjutsu.",
+            )
+        res = lock_svc.attempt_unlock(
+            user_sid=hub.identity.user_sid,
+            challenge_id=challenge_id,
+            typed_text=typed_text,
+            key_events=key_events,
+            mouse_events=mouse_events,
+            paste_detected=paste_detected,
+            assurance_level=assurance_level,
+        )
+        if not res.get("authenticated"):
+            raise HTTPException(401, res.get("reason") or "Cadence verification failed.")
+
     @router.post("/api/cadence/folders/{folder_id}/unlock")
     def unlock_folder(
         folder_id: str,
@@ -318,8 +383,32 @@ def build_cadence_router(hub: Hub) -> APIRouter:
         x_genjutsu_session: str | None = Header(default=None),
     ):
         _require_unlocked_if_enabled(x_genjutsu_session)
+        entry = folders.get_folder(folder_id)
+        if not entry:
+            raise HTTPException(404, "Protected folder ID not found.")
+        _verify_resource_challenge_if_locked(
+            is_locked=bool(entry.get("locked", True)),
+            challenge_id=body.challenge_id,
+            typed_text=body.typed_text,
+            key_events=body.key_events,
+            mouse_events=body.mouse_events,
+            paste_detected=body.paste_detected,
+            assurance_level=int(entry.get("assurance_level", 2)),
+        )
         try:
             return folders.unlock_folder_to(folder_id=folder_id, destination_dir=body.destination_dir)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @router.post("/api/cadence/folders/{folder_id}/toggle-lock")
+    def toggle_folder_lock(
+        folder_id: str,
+        body: ToggleLockBody,
+        x_genjutsu_session: str | None = Header(default=None),
+    ):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        try:
+            return folders.set_lock(folder_id, body.locked)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
@@ -357,9 +446,38 @@ def build_cadence_router(hub: Hub) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
 
-    @router.post("/api/cadence/apps/{app_id}/launch")
-    def launch_app(app_id: str, x_genjutsu_session: str | None = Header(default=None)):
+    @router.post("/api/cadence/apps/{app_id}/toggle-lock")
+    def toggle_app_lock(
+        app_id: str,
+        body: ToggleLockBody,
+        x_genjutsu_session: str | None = Header(default=None),
+    ):
         _require_unlocked_if_enabled(x_genjutsu_session)
+        try:
+            return apps.set_lock(app_id, body.locked)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @router.post("/api/cadence/apps/{app_id}/launch")
+    def launch_app(
+        app_id: str,
+        body: LaunchAppBody | None = None,
+        x_genjutsu_session: str | None = Header(default=None),
+    ):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        entry = apps.get_app(app_id)
+        if not entry:
+            raise HTTPException(404, "Protected application ID not found.")
+        b = body or LaunchAppBody()
+        _verify_resource_challenge_if_locked(
+            is_locked=bool(entry.get("locked", True)),
+            challenge_id=b.challenge_id,
+            typed_text=b.typed_text,
+            key_events=b.key_events,
+            mouse_events=b.mouse_events,
+            paste_detected=b.paste_detected,
+            assurance_level=1,
+        )
         try:
             return apps.launch_authorized_app(app_id)
         except ValueError as exc:

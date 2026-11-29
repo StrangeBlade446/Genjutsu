@@ -16,6 +16,10 @@ CHALLENGE_CORPUS: list[str] = [
     "Cold rain tapped against Window 5 as the night watchman checked 12 heavy brass locks in sequence.",
     "Quick silver clouds drifted past Summit 64 while local stations recorded steady 18-knot winds.",
     "Every careful craftsman measures 36 millimeters twice, notes any shift, and keeps tools neatly aligned.",
+    "Morning coffee steamed beside Terminal 9 while analysts compared 42 network traces before noon.",
+    "Heavy cedar doors along Corridor 7 swung open smoothly after technicians oiled all 16 hinges.",
+    "Seven bright satellites crossed Sector 31 overnight, beaming 90 clean telemetry packets home.",
+    "Gentle waves rolled past Harbor 28 as two small ferries adjusted course for the evening fog.",
 ]
 
 STYLE_PROMPTS: list[str] = [
@@ -46,24 +50,69 @@ def verify_challenge_accuracy(
     expected_text: str,
     typed_text: str,
     *,
-    min_similarity: float = 0.82,
+    min_similarity: float = 0.45,
+    min_length_ratio: float = 0.72,
 ) -> tuple[bool, float, str | None]:
-    """Verify paragraph completion accuracy so wrong text cannot pass on timing alone."""
+    """
+    Verify that the user typed the whole paragraph naturally.
+    Natural typos are forgiven; only incomplete stubs or completely unrelated text are rejected.
+    """
     exp = " ".join((expected_text or "").strip().split())
     act = " ".join((typed_text or "").strip().split())
     if not exp:
         return True, 1.0, None
     if not act:
-        return False, 0.0, "Challenge paragraph was not completed."
-    dist = _levenshtein(exp, act)
+        return False, 0.0, "Please type the full reference paragraph."
+
+    length_ratio = len(act) / max(len(exp), 1)
+    word_ratio = len(act.split()) / max(len(exp.split()), 1)
+    if length_ratio < min_length_ratio or word_ratio < min_length_ratio:
+        return (
+            False,
+            round(length_ratio, 4),
+            f"Type the whole paragraph ({round(length_ratio * 100)}% typed; need at least {round(min_length_ratio * 100)}%).",
+        )
+
+    dist = _levenshtein(exp.lower(), act.lower())
     sim = max(0.0, 1.0 - (dist / max(len(exp), len(act), 1)))
     if sim < min_similarity:
         return (
             False,
             round(sim, 4),
-            f"Challenge text accuracy {round(sim * 100)}% is below required {round(min_similarity * 100)}%.",
+            "Typed text did not follow the reference paragraph. Typos are fine, just type the paragraph shown.",
         )
-    return True, round(sim, 4), None
+    return True, round(max(sim, length_ratio), 4), None
+
+
+def generate_random_paragraphs(
+    *,
+    count: int = 3,
+    focus_groups: list[str] | None = None,
+) -> list[dict[str, str]]:
+    """Select fresh randomized paragraphs tailored to the behavioral features needed."""
+    pool = list(CHALLENGE_CORPUS)
+    focus_reason = "Balanced digraphs, Shift capitals, numbers, and punctuation"
+    if focus_groups:
+        if "alternative_keys" in focus_groups:
+            digit_rich = [p for p in pool if sum(ch.isdigit() for ch in p) >= 3]
+            if len(digit_rich) >= count:
+                pool = digit_rich
+                focus_reason = "Digit-rich paragraphs to calibrate top-row vs numpad preferences"
+        elif "modifier_preferences" in focus_groups:
+            cap_rich = [p for p in pool if sum(1 for ch in p if ch.isupper()) >= 2]
+            if len(cap_rich) >= count:
+                pool = cap_rich
+                focus_reason = "Capitalized & punctuated paragraphs to calibrate Shift/modifier habits"
+
+    chosen: list[str] = []
+    available = list(pool)
+    for _ in range(max(1, min(count, 6))):
+        if not available:
+            available = list(pool)
+        pick = secrets.choice(available)
+        available.remove(pick)
+        chosen.append(pick)
+    return [{"paragraph": p, "focus_reason": focus_reason} for p in chosen]
 
 
 class ChallengeManager:

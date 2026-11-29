@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from backend.cadence.challenges import generate_random_paragraphs, verify_challenge_accuracy
 from backend.cadence.ensemble import (
     MultiModelVerifier,
     calibrate_thresholds_from_partitions,
@@ -163,3 +164,81 @@ def test_ablation_and_adversarial_experiment_suite() -> None:
     assert adv["recorded_replay_rejected"] is True
     assert adv["synthetic_input_flagged"] is True
     assert adv["profile_poisoning_blocked"] is True
+
+
+def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tmp_path: Path) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from types import SimpleNamespace
+    from backend.api.cadence_routes import build_cadence_router
+
+    # 1. Typos forgiven if whole paragraph is typed; short stub rejected
+    expected = "The quick signal checks Shift-case rhythm and steady keystroke flow."
+    typo_typed = "Teh quikc signl cheks Shift-case rythm and stedy kystroke flw."
+    ok, _, _ = verify_challenge_accuracy(expected, typo_typed)
+    assert ok is True
+    short_ok, _, _ = verify_challenge_accuracy(expected, "The quick")
+    assert short_ok is False
+
+    # 2. Random paragraph generation
+    paras = generate_random_paragraphs(count=3, focus_groups=["alternative_keys"])
+    assert len(paras) == 3
+
+    # 3. Resource lock requires random-paragraph challenge when locked=True, or direct open when toggled off
+    vault = VaultStore(tmp_path / "vault")
+    try:
+        bus = EventBus()
+        hub = SimpleNamespace(
+            vault=vault,
+            bus=bus,
+            identity=SimpleNamespace(user_sid="S-1-5-21-RES", account_name="tester"),
+            orchestrator=SimpleNamespace(set_module_state=lambda *a, **kw: None),
+        )
+        app = FastAPI()
+        app.include_router(build_cadence_router(hub))
+        client = TestClient(app)
+
+        rng = random.Random(101)
+        samples = [{"key_events": k, "mouse_events": m} for k, m in (_gen_user_session(rng) for _ in range(3))]
+        assert client.post("/api/cadence/enroll", json={"consented": True, "samples": samples}).status_code == 200
+        assert client.post("/api/cadence/lock/recovery/setup").status_code == 200
+
+        p_res = client.get("/api/cadence/paragraphs?count=1&purpose=strengthen")
+        assert p_res.status_code == 200
+        assert len(p_res.json()["paragraphs"]) == 1
+
+        src_dir = tmp_path / "secret_src"
+        src_dir.mkdir()
+        (src_dir / "doc.txt").write_text("locked data", encoding="utf-8")
+        prot = client.post("/api/cadence/folders/protect", json={"source_dir": str(src_dir), "label": "Docs"})
+        assert prot.status_code == 200
+        fid = prot.json()["folder_id"]
+
+        dest_dir = tmp_path / "secret_dest"
+        # Locked=True + enrolled -> 401 without paragraph challenge
+        assert client.post(f"/api/cadence/folders/{fid}/unlock", json={"destination_dir": str(dest_dir)}).status_code == 401
+
+        # With random paragraph challenge (with typos!) -> 200
+        ch = client.post("/api/cadence/lock/challenge", json={"assurance_level": 2}).json()
+        gk, gm = _gen_user_session(rng)
+        typo_para = ch["paragraph"][:-4] + "xyzt"
+        unlk = client.post(
+            f"/api/cadence/folders/{fid}/unlock",
+            json={
+                "destination_dir": str(dest_dir),
+                "challenge_id": ch["challenge_id"],
+                "typed_text": typo_para,
+                "key_events": gk,
+                "mouse_events": gm,
+            },
+        )
+        assert unlk.status_code == 200
+        assert (dest_dir / "doc.txt").read_text(encoding="utf-8") == "locked data"
+
+        # Toggle lock ON then OFF directly from Genjutsu
+        assert client.post(f"/api/cadence/folders/{fid}/toggle-lock", json={"locked": True}).json()["locked"] is True
+        assert client.post(f"/api/cadence/folders/{fid}/toggle-lock", json={"locked": False}).json()["locked"] is False
+        dest_dir2 = tmp_path / "secret_dest2"
+        assert client.post(f"/api/cadence/folders/{fid}/unlock", json={"destination_dir": str(dest_dir2)}).status_code == 200
+    finally:
+        vault.close()

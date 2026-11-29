@@ -518,10 +518,16 @@ class ProtectedFolderManager:
         return {"folder_id": folder_id, "restored_files": restored, "destination": str(dest)}
 
     def relock_folder(self, folder_id: str) -> dict[str, Any]:
+        return self.set_lock(folder_id, True)
+
+    def get_folder(self, folder_id: str) -> dict[str, Any] | None:
+        return self._load_index().get(folder_id)
+
+    def set_lock(self, folder_id: str, locked: bool) -> dict[str, Any]:
         idx = self._load_index()
         if folder_id not in idx:
             raise ValueError("Protected folder ID not found.")
-        idx[folder_id]["locked"] = True
+        idx[folder_id]["locked"] = bool(locked)
         self._save_index(idx)
         return idx[folder_id]
 
@@ -575,6 +581,7 @@ class ProtectedAppManager:
             "name": name.strip(),
             "exe_path": str(exe),
             "exists": exe.exists(),
+            "locked": True,
             "mode": effective_mode,
             "limitation": limitation,
             "created_at": time.time(),
@@ -582,6 +589,22 @@ class ProtectedAppManager:
         apps.append(entry)
         self.vault.set_preference("cadence_protected_apps", apps)
         return entry
+
+    def get_app(self, app_id: str) -> dict[str, Any] | None:
+        return next((a for a in self.list_apps() if a.get("app_id") == app_id), None)
+
+    def set_lock(self, app_id: str, locked: bool) -> dict[str, Any]:
+        apps = self.list_apps()
+        found = None
+        for a in apps:
+            if a.get("app_id") == app_id:
+                a["locked"] = bool(locked)
+                found = a
+                break
+        if not found:
+            raise ValueError("Protected application ID not found.")
+        self.vault.set_preference("cadence_protected_apps", apps)
+        return found
 
     def remove_app(self, app_id: str) -> bool:
         apps = self.list_apps()
