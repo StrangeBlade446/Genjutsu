@@ -63,7 +63,7 @@ class ShieldCorrelator:
         payload = event.payload or {}
         now = time.time()
         with self._lock:
-            if topic.startswith("vision.") or topic.startswith("echo."):
+            if topic.startswith("vision.") or topic.startswith("echo.") or topic.startswith("mirage."):
                 self._update_media_domain(event, payload, now)
             elif topic.startswith("cadence."):
                 self._update_behavioral_domain(event, payload, now)

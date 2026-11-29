@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from backend.alerts.cooldowns import AlertGate, AlertRecord
 from backend.api.cadence_routes import build_cadence_router
 from backend.api.core_vault_routes import build_core_vault_router
+from backend.api.mirage_routes import build_mirage_router
 from backend.api.sentinel_routes import build_sentinel_router
 from backend.api.shield_routes import build_shield_router
 from backend.capture.monitor import MonitorController
@@ -655,6 +656,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(build_cadence_router(hub))
     app.include_router(build_sentinel_router(hub))
     app.include_router(build_shield_router(hub))
+    app.include_router(build_mirage_router(hub))
 
     frontend_dist = ROOT / "frontend" / "dist"
     if frontend_dist.exists():

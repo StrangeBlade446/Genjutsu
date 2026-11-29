@@ -32,7 +32,7 @@ def build_shield_router(hub: Hub) -> APIRouter:
     )
     hub.shield = shield
 
-    for prefix in ("vision.", "echo.", "cadence.", "sentinel."):
+    for prefix in ("vision.", "echo.", "cadence.", "sentinel.", "mirage."):
         hub.bus.subscribe(prefix, shield.ingest_event)
 
     @router.get("/api/shield/domains")
