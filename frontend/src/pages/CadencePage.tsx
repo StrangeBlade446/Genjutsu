@@ -193,8 +193,10 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [folderLabel, setFolderLabel] = useState("");
   const [restoreDest, setRestoreDest] = useState("");
   const [removeOriginals, setRemoveOriginals] = useState(false);
+  const [folderFeedback, setFolderFeedback] = useState<string | null>(null);
   const [appName, setAppName] = useState("");
   const [appExe, setAppExe] = useState("");
+  const [appFeedback, setAppFeedback] = useState<string | null>(null);
   const [discoveredApps, setDiscoveredApps] = useState<Array<{ name: string; exe_path: string }>>([]);
 
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -1014,18 +1016,25 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 disabled={!folderPath.trim()}
                 onClick={async () => {
                   setError(null);
+                  setFolderFeedback(null);
+                  const cleanedPath = folderPath.trim().replace(/^["']+|["']+$/g, "");
                   try {
-                    await protectFolder(
-                      folderPath.trim(),
+                    const entry = await protectFolder(
+                      cleanedPath,
                       folderLabel.trim() || undefined,
                       2,
                       removeOriginals
                     );
                     setFolderPath("");
                     setFolderLabel("");
+                    setFolderFeedback(
+                      `Locked "${entry.label}" (${entry.file_count} files${entry.originals_removed ? ", plaintext removed" : ""}).`
+                    );
                     await refreshProfile();
                   } catch (e: any) {
-                    setError(e?.message);
+                    const msg = e?.message || "Failed to lock folder.";
+                    setFolderFeedback(`Error: ${msg}`);
+                    setError(msg);
                   }
                 }}
                 className="gj-btn-primary shrink-0"
@@ -1033,6 +1042,11 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 Lock &amp; Encrypt
               </button>
             </div>
+            {folderFeedback && (
+              <div className="text-[11px] font-mono px-2.5 py-1.5 rounded bg-black/30 border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+                {folderFeedback}
+              </div>
+            )}
             <label className="inline-flex items-center gap-2 text-[11px] text-[var(--gj-text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
@@ -1152,13 +1166,18 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 disabled={!appName.trim() || !appExe.trim()}
                 onClick={async () => {
                   setError(null);
+                  setAppFeedback(null);
+                  const cleanedExe = appExe.trim().replace(/^["']+|["']+$/g, "");
                   try {
-                    await registerProtectedApp(appName.trim(), appExe.trim());
+                    const added = await registerProtectedApp(appName.trim(), cleanedExe);
                     setAppName("");
                     setAppExe("");
+                    setAppFeedback(`Locked "${added.name}".`);
                     await refreshProfile();
                   } catch (e: any) {
-                    setError(e?.message);
+                    const msg = e?.message || "Failed to protect app.";
+                    setAppFeedback(`Error: ${msg}`);
+                    setError(msg);
                   }
                 }}
                 className="gj-btn-primary shrink-0"
@@ -1166,6 +1185,11 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 Protect
               </button>
             </div>
+            {appFeedback && (
+              <div className="text-[11px] font-mono px-2.5 py-1.5 rounded bg-black/30 border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+                {appFeedback}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"

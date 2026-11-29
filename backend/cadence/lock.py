@@ -429,9 +429,10 @@ class ProtectedFolderManager:
         assurance_level: int = 2,
         remove_originals: bool = False,
     ) -> dict[str, Any]:
-        src = Path(source_dir).resolve()
+        cleaned = source_dir.strip().strip('"').strip("'")
+        src = Path(cleaned).resolve()
         if not src.exists() or not src.is_dir():
-            raise ValueError(f"Folder does not exist: {source_dir}")
+            raise ValueError(f"Folder does not exist: {cleaned}")
         if src.is_symlink():
             raise ValueError("Symbolic link folders are not permitted for security.")
 
@@ -467,7 +468,7 @@ class ProtectedFolderManager:
         )
 
         originals_removed = False
-        if remove_originals and manifest:
+        if remove_originals:
             shutil.rmtree(src, ignore_errors=False)
             originals_removed = True
 
@@ -497,7 +498,7 @@ class ProtectedFolderManager:
         entry = idx.get(folder_id)
         if not entry:
             raise ValueError("Protected folder ID not found.")
-        target_dir = (destination_dir or "").strip() or entry["original_path"]
+        target_dir = ((destination_dir or "").strip() or entry["original_path"]).strip('"').strip("'")
         enc_dir = self.root / folder_id
         manifest_token = (enc_dir / "manifest.json").read_text(encoding="utf-8")
         manifest = json.loads(
@@ -571,8 +572,9 @@ class ProtectedAppManager:
         exe_path: str,
         requested_mode: str = "protected_launcher",
     ) -> dict[str, Any]:
-        exe = Path(exe_path)
-        if not name.strip() or not exe_path.strip():
+        cleaned_exe = exe_path.strip().strip('"').strip("'")
+        exe = Path(cleaned_exe)
+        if not name.strip() or not cleaned_exe:
             raise ValueError("Application name and executable path are required.")
 
         # Honest OS enforcement boundary: AppLocker / WDAC cannot be silently enabled without admin GPO
