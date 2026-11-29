@@ -948,7 +948,7 @@ export async function protectFolder(
   sourceDir: string,
   label?: string,
   assuranceLevel = 2,
-  removeOriginals = false
+  removeOriginals = true
 ): Promise<any> {
   const res = await fetch(`${API_BASE}/api/cadence/folders/protect`, {
     method: "POST",

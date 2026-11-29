@@ -92,7 +92,8 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(enrolledHtml).toContain("Calibration Laboratory &amp; Security Evaluation");
     expect(enrolledHtml).toContain("Run Ablation &amp; Security Suite");
     expect(enrolledHtml).toContain("Strengthen Baseline (New Para)");
-    expect(enrolledHtml).toContain("True Lock");
+    expect(enrolledHtml).toContain("always locks &amp; hides the folder from File Explorer");
+    expect(enrolledHtml).not.toContain("type=\"checkbox\" checked=\"\"/><span class=\"\">True Lock");
     expect(enrolledHtml).toContain("Discover Windows Apps");
   });
 

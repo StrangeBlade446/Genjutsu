@@ -192,7 +192,6 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [folderPath, setFolderPath] = useState("");
   const [folderLabel, setFolderLabel] = useState("");
   const [restoreDest, setRestoreDest] = useState("");
-  const [removeOriginals, setRemoveOriginals] = useState(true);
   const [folderFeedback, setFolderFeedback] = useState<string | null>(null);
   const [appName, setAppName] = useState("");
   const [appExe, setAppExe] = useState("");
@@ -1025,7 +1024,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                       cleanedPath,
                       folderLabel.trim() || undefined,
                       2,
-                      removeOriginals
+                      true
                     );
                     setFolderPath("");
                     setFolderLabel("");
@@ -1051,15 +1050,9 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 {folderFeedback}
               </div>
             )}
-            <label className="inline-flex items-center gap-2 text-[11px] text-[var(--gj-text-secondary)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={removeOriginals}
-                onChange={(e) => setRemoveOriginals(e.target.checked)}
-                className="w-3.5 h-3.5 accent-[#C52B3A]"
-              />
-              <span>True Lock (remove plaintext folder after verified encryption)</span>
-            </label>
+            <div className="text-[11px] text-[var(--gj-text-muted)]">
+              DPAPI encryption always locks &amp; hides the folder from File Explorer until unlocked.
+            </div>
             <input
               type="text"
               value={restoreDest}
