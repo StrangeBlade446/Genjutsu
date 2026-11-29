@@ -1,0 +1,521 @@
+"""CADENCE LOCK: Passwordless biometric authentication, recovery, encrypted folders & app launcher."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from backend.cadence.challenges import ChallengeManager, verify_challenge_accuracy
+from backend.cadence.model import CadenceEngine
+from backend.cadence.stylometry import check_style_response_quality
+from backend.core.event_bus import CoreEvent, EventBus
+from backend.vault.store import VaultStore
+
+_POLICY_THRESHOLDS = {
+    1: {"min_score": 0.66, "min_keys": 12, "label": "Level 1 — Convenience Unlock"},
+    2: {"min_score": 0.72, "min_keys": 20, "label": "Level 2 — Enhanced Verification"},
+    3: {"min_score": 0.76, "min_keys": 30, "label": "Level 3 — High-Sensitivity Protection"},
+}
+
+
+def _hash_recovery_code(code: str, salt_hex: str) -> str:
+    dk = hashlib.pbkdf2_hmac(
+        "sha256",
+        code.strip().encode("utf-8"),
+        bytes.fromhex(salt_hex),
+        120_000,
+    )
+    return dk.hex()
+
+
+class CadenceLockService:
+    """Backend-enforced Cadence Lock authentication, rate limiting, sessions & recovery."""
+
+    def __init__(
+        self,
+        *,
+        vault: VaultStore,
+        engine: CadenceEngine,
+        bus: EventBus,
+        session_ttl_seconds: float = 1800.0,
+    ) -> None:
+        self.vault = vault
+        self.engine = engine
+        self.bus = bus
+        self.session_ttl_seconds = session_ttl_seconds
+        self.challenges = ChallengeManager(ttl_seconds=180.0)
+        self._sessions: dict[str, dict[str, Any]] = {}
+        self._failed_attempts: dict[str, int] = {}
+        self._cooldown_until: dict[str, float] = {}
+
+    def get_lock_state(self, user_sid: str, token: str | None = None) -> dict[str, Any]:
+        prof = self.engine.get_profile_status(user_sid)
+        recovery_configured = bool(self.vault.get_preference(f"cadence_recovery:{user_sid}"))
+        app_lock_enabled = bool(self.vault.get_preference(f"cadence_app_lock:{user_sid}", False))
+        session = self.validate_session(token, user_sid=user_sid)
+        now = time.time()
+        cooldown_remaining = max(0.0, self._cooldown_until.get(user_sid, 0.0) - now)
+        return {
+            "enrolled": prof["enrolled"],
+            "calibration_status": prof["calibration_status"],
+            "app_lock_enabled": app_lock_enabled,
+            "locked": bool(app_lock_enabled and prof["enrolled"] and not session["authenticated"]),
+            "authenticated": session["authenticated"],
+            "session_expires_at": session.get("expires_at"),
+            "recovery_configured": recovery_configured,
+            "stylometry_enabled": prof["stylometry_enabled"],
+            "cooldown_remaining_seconds": round(cooldown_remaining, 1),
+            "failed_attempts": self._failed_attempts.get(user_sid, 0),
+        }
+
+    def set_app_lock_enabled(self, user_sid: str, enabled: bool) -> dict[str, Any]:
+        if enabled:
+            prof = self.engine.get_profile_status(user_sid)
+            if not prof["enrolled"]:
+                raise ValueError("Complete Cadence enrollment before enabling application lock.")
+            if not self.vault.get_preference(f"cadence_recovery:{user_sid}"):
+                raise ValueError("Configure a recovery key before enabling application lock.")
+        self.vault.set_preference(f"cadence_app_lock:{user_sid}", bool(enabled))
+        return self.get_lock_state(user_sid)
+
+    def setup_recovery(self, user_sid: str) -> dict[str, Any]:
+        """Generate a high-entropy one-time recovery key and store only its salted PBKDF2 hash."""
+        raw_parts = [secrets.token_hex(2).upper() for _ in range(4)]
+        recovery_code = f"GJ-{'-'.join(raw_parts)}"
+        salt_hex = secrets.token_hex(16)
+        digest_hex = _hash_recovery_code(recovery_code, salt_hex)
+        self.vault.set_preference(
+            f"cadence_recovery:{user_sid}",
+            {
+                "salt": salt_hex,
+                "hash": digest_hex,
+                "created_at": time.time(),
+                "windows_hello_preferred": True,
+            },
+        )
+        self.bus.publish(
+            CoreEvent(
+                topic="cadence.lock.recovery_configured",
+                module="cadence",
+                payload={"user_sid": user_sid},
+            )
+        )
+        return {
+            "recovery_code": recovery_code,
+            "recovery_configured": True,
+            "note": "Store this recovery key offline. It is shown once and never stored in plaintext.",
+        }
+
+    def recover_with_code(self, user_sid: str, recovery_code: str) -> dict[str, Any]:
+        stored = self.vault.get_preference(f"cadence_recovery:{user_sid}")
+        if not stored:
+            raise ValueError("No recovery key configured for this profile.")
+        candidate = _hash_recovery_code(recovery_code, stored["salt"])
+        if not hmac.compare_digest(candidate, stored["hash"]):
+            self._record_failure(user_sid, "invalid_recovery_code")
+            raise ValueError("Invalid recovery code.")
+        self._failed_attempts[user_sid] = 0
+        self._cooldown_until[user_sid] = 0.0
+        session = self._issue_session(user_sid, assurance_level=2, method="recovery_key")
+        self.bus.publish(
+            CoreEvent(
+                topic="cadence.lock.recovered",
+                module="cadence",
+                payload={"user_sid": user_sid},
+            )
+        )
+        return {"authenticated": True, **session}
+
+    def issue_challenge(self, user_sid: str, assurance_level: int = 1) -> dict[str, Any]:
+        prof = self.engine.get_profile_status(user_sid)
+        level = max(1, min(3, int(assurance_level)))
+        ch = self.challenges.issue_challenge(
+            assurance_level=level,
+            stylometry_enabled=bool(prof.get("stylometry_enabled", False)),
+        )
+        return {
+            "challenge_id": ch["challenge_id"],
+            "paragraph": ch["paragraph"],
+            "style_prompt": ch["style_prompt"],
+            "assurance_level": ch["assurance_level"],
+            "stylometry_required": ch["stylometry_required"],
+            "expires_at": ch["expires_at"],
+        }
+
+    def attempt_unlock(
+        self,
+        *,
+        user_sid: str,
+        challenge_id: str,
+        typed_text: str,
+        key_events: list[dict[str, Any]],
+        mouse_events: list[dict[str, Any]],
+        style_text: str | None = None,
+        paste_detected: bool = False,
+        assurance_level: int = 1,
+        independent_auth_verified: bool = False,
+    ) -> dict[str, Any]:
+        now = time.time()
+        cooldown_until = self._cooldown_until.get(user_sid, 0.0)
+        if now < cooldown_until:
+            wait_s = round(cooldown_until - now, 1)
+            return {
+                "authenticated": False,
+                "status": "cooldown_active",
+                "reason": f"Too many failed attempts. Wait {wait_s}s before retrying.",
+            }
+
+        if paste_detected:
+            self._record_failure(user_sid, "paste_rejected")
+            return {
+                "authenticated": False,
+                "status": "paste_rejected",
+                "reason": "Pasted text cannot be used as a physical typing biometric sample.",
+            }
+
+        ch, ch_err = self.challenges.consume_challenge(challenge_id)
+        if ch_err or not ch:
+            self._record_failure(user_sid, "invalid_challenge")
+            return {
+                "authenticated": False,
+                "status": "invalid_challenge",
+                "reason": ch_err or "Invalid challenge.",
+            }
+
+        acc_ok, _, acc_err = verify_challenge_accuracy(ch["paragraph"], typed_text)
+        if not acc_ok:
+            self._record_failure(user_sid, "challenge_text_mismatch")
+            return {
+                "authenticated": False,
+                "status": "challenge_incomplete",
+                "reason": acc_err,
+            }
+
+        level = max(1, min(3, int(assurance_level or ch["assurance_level"])))
+        policy = _POLICY_THRESHOLDS[level]
+
+        if level >= 3 and not independent_auth_verified:
+            return {
+                "authenticated": False,
+                "status": "additional_factor_required",
+                "reason": "Level 3 high-sensitivity unlock requires independent authenticator confirmation.",
+            }
+
+        if ch.get("stylometry_required") and style_text:
+            sq_ok, sq_err = check_style_response_quality(style_text)
+            if not sq_ok:
+                return {
+                    "authenticated": False,
+                    "status": "insufficient_evidence",
+                    "reason": sq_err,
+                }
+
+        verify_res = self.engine.verify_session(
+            user_sid=user_sid,
+            key_events=key_events,
+            mouse_events=mouse_events,
+            style_text=style_text if ch.get("stylometry_required") else None,
+            min_probe_events=policy["min_keys"],
+        )
+
+        if verify_res.get("synthetic_input_suspected"):
+            self._record_failure(user_sid, "synthetic_input")
+            return {
+                "authenticated": False,
+                "status": "rejected",
+                "reason": "Automated or synthetic input timing rejected.",
+            }
+
+        score = verify_res.get("consistency_score")
+        if not verify_res.get("enrolled") or score is None:
+            return {
+                "authenticated": False,
+                "status": "insufficient_evidence",
+                "reason": "Insufficient behavioral evidence to unlock. Request a new challenge or use recovery.",
+            }
+
+        if float(score) < policy["min_score"]:
+            self._record_failure(user_sid, "biometric_mismatch")
+            # Never expose exact numeric score or threshold to unauthenticated callers
+            return {
+                "authenticated": False,
+                "status": "verification_failed",
+                "reason": "Typing pattern did not meet the required policy assurance. Retry with a fresh challenge or use recovery.",
+            }
+
+        self._failed_attempts[user_sid] = 0
+        self._cooldown_until[user_sid] = 0.0
+        session = self._issue_session(user_sid, assurance_level=level, method="cadence_biometric")
+        self.bus.publish(
+            CoreEvent(
+                topic="cadence.lock.unlocked",
+                module="cadence",
+                payload={"user_sid": user_sid, "assurance_level": level},
+            )
+        )
+        return {
+            "authenticated": True,
+            "status": "unlocked",
+            "assurance_level": level,
+            **session,
+        }
+
+    def validate_session(self, token: str | None, *, user_sid: str | None = None) -> dict[str, Any]:
+        if not token or token not in self._sessions:
+            return {"authenticated": False}
+        sess = self._sessions[token]
+        if time.time() > sess["expires_at"]:
+            self._sessions.pop(token, None)
+            return {"authenticated": False}
+        if user_sid and sess["user_sid"] != user_sid:
+            return {"authenticated": False}
+        return {"authenticated": True, **sess}
+
+    def logout(self, token: str | None) -> bool:
+        if token and token in self._sessions:
+            self._sessions.pop(token, None)
+            return True
+        return False
+
+    def _issue_session(self, user_sid: str, *, assurance_level: int, method: str) -> dict[str, Any]:
+        token = secrets.token_urlsafe(32)
+        now = time.time()
+        sess = {
+            "session_token": token,
+            "user_sid": user_sid,
+            "assurance_level": assurance_level,
+            "method": method,
+            "issued_at": now,
+            "expires_at": now + self.session_ttl_seconds,
+        }
+        self._sessions[token] = sess
+        return sess
+
+    def _record_failure(self, user_sid: str, reason: str) -> None:
+        count = self._failed_attempts.get(user_sid, 0) + 1
+        self._failed_attempts[user_sid] = count
+        if count >= 3:
+            cooldown = min(60.0, 5.0 * (2 ** (count - 3)))
+            self._cooldown_until[user_sid] = time.time() + cooldown
+        self.bus.publish(
+            CoreEvent(
+                topic="cadence.lock.failed",
+                module="cadence",
+                severity="warning",
+                payload={"user_sid": user_sid, "reason": reason, "attempts": count},
+            )
+        )
+
+
+class ProtectedFolderManager:
+    """Target B: Authenticated encryption for user-selected folders inside Genjutsu Vault."""
+
+    def __init__(self, vault: VaultStore) -> None:
+        self.vault = vault
+        self.root = self.vault.vault_dir / "protected_folders"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.index_path = self.root / "folders.json"
+
+    def _load_index(self) -> dict[str, dict[str, Any]]:
+        if not self.index_path.exists():
+            return {}
+        try:
+            return json.loads(self.index_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+
+    def _save_index(self, data: dict[str, dict[str, Any]]) -> None:
+        self.index_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def list_folders(self) -> list[dict[str, Any]]:
+        return list(self._load_index().values())
+
+    def protect_folder(
+        self,
+        *,
+        source_dir: str,
+        label: str | None = None,
+        assurance_level: int = 2,
+    ) -> dict[str, Any]:
+        src = Path(source_dir).resolve()
+        if not src.exists() or not src.is_dir():
+            raise ValueError(f"Folder does not exist: {source_dir}")
+        if src.is_symlink():
+            raise ValueError("Symbolic link folders are not permitted for security.")
+
+        folder_id = uuid.uuid4().hex[:12]
+        enc_dir = self.root / folder_id
+        enc_dir.mkdir(parents=True, exist_ok=True)
+
+        manifest: list[dict[str, Any]] = []
+        for item in src.rglob("*"):
+            if item.is_symlink() or not item.is_file():
+                continue
+            rel = item.relative_to(src).as_posix()
+            raw_bytes = item.read_bytes()
+            aad = f"{folder_id}:{rel}".encode("utf-8")
+            token = self.vault.crypto.encrypt_bytes(raw_bytes, aad=aad)
+            out_name = f"{len(manifest):05d}.gjenc"
+            (enc_dir / out_name).write_text(token, encoding="utf-8")
+            manifest.append(
+                {
+                    "rel_path": rel,
+                    "enc_file": out_name,
+                    "size_bytes": len(raw_bytes),
+                    "sha256": hashlib.sha256(raw_bytes).hexdigest(),
+                }
+            )
+
+        (enc_dir / "manifest.json").write_text(
+            self.vault.crypto.encrypt_bytes(
+                json.dumps(manifest).encode("utf-8"),
+                aad=f"{folder_id}:manifest".encode("utf-8"),
+            ),
+            encoding="utf-8",
+        )
+
+        entry = {
+            "folder_id": folder_id,
+            "label": label or src.name,
+            "original_path": str(src),
+            "assurance_level": max(1, min(3, assurance_level)),
+            "file_count": len(manifest),
+            "locked": True,
+            "protection_type": "authenticated_encrypted_vault",
+            "created_at": time.time(),
+            "note": "Originals remain untouched until you verify decrypted export and choose to remove them.",
+        }
+        idx = self._load_index()
+        idx[folder_id] = entry
+        self._save_index(idx)
+        return entry
+
+    def unlock_folder_to(self, *, folder_id: str, destination_dir: str) -> dict[str, Any]:
+        idx = self._load_index()
+        entry = idx.get(folder_id)
+        if not entry:
+            raise ValueError("Protected folder ID not found.")
+        enc_dir = self.root / folder_id
+        manifest_token = (enc_dir / "manifest.json").read_text(encoding="utf-8")
+        manifest = json.loads(
+            self.vault.crypto.decrypt_bytes(
+                manifest_token,
+                aad=f"{folder_id}:manifest".encode("utf-8"),
+            ).decode("utf-8")
+        )
+
+        dest = Path(destination_dir).resolve()
+        dest.mkdir(parents=True, exist_ok=True)
+        restored = 0
+        for rec in manifest:
+            rel = rec["rel_path"]
+            target = (dest / rel).resolve()
+            if not str(target).startswith(str(dest)):
+                raise ValueError(f"Blocked unsafe relative path '{rel}'.")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            token = (enc_dir / rec["enc_file"]).read_text(encoding="utf-8")
+            plain = self.vault.crypto.decrypt_bytes(
+                token,
+                aad=f"{folder_id}:{rel}".encode("utf-8"),
+            )
+            target.write_bytes(plain)
+            restored += 1
+
+        entry["locked"] = False
+        idx[folder_id] = entry
+        self._save_index(idx)
+        return {"folder_id": folder_id, "restored_files": restored, "destination": str(dest)}
+
+    def relock_folder(self, folder_id: str) -> dict[str, Any]:
+        idx = self._load_index()
+        if folder_id not in idx:
+            raise ValueError("Protected folder ID not found.")
+        idx[folder_id]["locked"] = True
+        self._save_index(idx)
+        return idx[folder_id]
+
+    def remove_protection(self, folder_id: str) -> bool:
+        idx = self._load_index()
+        if folder_id not in idx:
+            return False
+        idx.pop(folder_id, None)
+        self._save_index(idx)
+        enc_dir = self.root / folder_id
+        if enc_dir.exists():
+            shutil.rmtree(enc_dir, ignore_errors=True)
+        return True
+
+
+class ProtectedAppManager:
+    """Target C: Honest Windows application launcher & OS-control capability reporting."""
+
+    def __init__(self, vault: VaultStore) -> None:
+        self.vault = vault
+
+    def list_apps(self) -> list[dict[str, Any]]:
+        return list(self.vault.get_preference("cadence_protected_apps", []) or [])
+
+    def register_app(
+        self,
+        *,
+        name: str,
+        exe_path: str,
+        requested_mode: str = "protected_launcher",
+    ) -> dict[str, Any]:
+        exe = Path(exe_path)
+        if not name.strip() or not exe_path.strip():
+            raise ValueError("Application name and executable path are required.")
+
+        # Honest OS enforcement boundary: AppLocker / WDAC cannot be silently enabled without admin GPO
+        effective_mode = "protected_launcher"
+        limitation = (
+            "Protected Launcher mode: requires Cadence verification when launched via Genjutsu; "
+            "does not prevent direct launch from Windows Explorer without elevated AppLocker/WDAC policy."
+        )
+        if requested_mode == "os_enforced_applocker":
+            limitation = (
+                "OS-Enforced AppLocker/WDAC requires Windows Administrator elevation and explicit policy "
+                "authorization; registered safely in Protected Launcher mode."
+            )
+
+        apps = self.list_apps()
+        entry = {
+            "app_id": uuid.uuid4().hex[:10],
+            "name": name.strip(),
+            "exe_path": str(exe),
+            "exists": exe.exists(),
+            "mode": effective_mode,
+            "limitation": limitation,
+            "created_at": time.time(),
+        }
+        apps.append(entry)
+        self.vault.set_preference("cadence_protected_apps", apps)
+        return entry
+
+    def remove_app(self, app_id: str) -> bool:
+        apps = self.list_apps()
+        kept = [a for a in apps if a.get("app_id") != app_id]
+        if len(kept) == len(apps):
+            return False
+        self.vault.set_preference("cadence_protected_apps", kept)
+        return True
+
+    def launch_authorized_app(self, app_id: str) -> dict[str, Any]:
+        apps = self.list_apps()
+        target = next((a for a in apps if a.get("app_id") == app_id), None)
+        if not target:
+            raise ValueError("Protected application ID not found.")
+        exe = Path(target["exe_path"])
+        if not exe.exists():
+            raise ValueError(f"Executable not found on disk: {exe}")
+        proc = subprocess.Popen([str(exe)], shell=False)  # noqa: S603
+        return {"launched": True, "pid": proc.pid, "app": target}

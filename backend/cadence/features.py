@@ -38,9 +38,122 @@ _VALID_KEY_CLASSES = {
     "space",
     "punctuation",
     "navigation",
+    "wasd_key",
+    "arrow_key",
     "shortcut",
     "other",
 }
+
+# Provisional engineering-prior weights (renormalized dynamically when groups are unavailable/disabled).
+# Never presented as universal validated percentages.
+PROVISIONAL_FEATURE_GROUPS: dict[str, dict[str, Any]] = {
+    "temporal_dynamics": {
+        "label": "Temporal Keystroke Dynamics",
+        "prior_weight": 0.48,
+        "subweights": {
+            "dwell": 0.15,
+            "flight_digraph": 0.20,
+            "rollover_rhythm": 0.13,
+        },
+        "default_enabled": True,
+    },
+    "correction_behavior": {
+        "label": "Typing & Correction Behavior",
+        "prior_weight": 0.14,
+        "subweights": {
+            "typing_speed": 0.05,
+            "speed_backspace": 0.05,
+            "backspace_delete": 0.04,
+        },
+        "default_enabled": True,
+    },
+    "modifier_preferences": {
+        "label": "Modifier-Key Preferences",
+        "prior_weight": 0.09,
+        "subweights": {
+            "shift_lr": 0.05,
+            "ctrl_lr": 0.02,
+            "alt_lr": 0.02,
+        },
+        "default_enabled": True,
+    },
+    "alternative_keys": {
+        "label": "Alternative Key Preferences",
+        "prior_weight": 0.08,
+        "subweights": {
+            "enter_main_numpad": 0.03,
+            "digit_row_numpad": 0.03,
+            "arrow_wasd": 0.02,
+        },
+        "default_enabled": True,
+    },
+    "mouse_behavior": {
+        "label": "Mouse & Touchpad Behavior",
+        "prior_weight": 0.13,
+        "subweights": {
+            "trajectory_movement": 0.07,
+            "click_scroll": 0.04,
+            "touchpad_gestures": 0.02,
+        },
+        "default_enabled": True,
+    },
+    "linguistic_stylometry": {
+        "label": "Optional Linguistic Stylometry",
+        "prior_weight": 0.08,
+        "subweights": {
+            "english_variants": 0.04,
+            "hinglish_expressive": 0.04,
+        },
+        "default_enabled": False,
+    },
+    "keypress_force": {
+        "label": "Physical Keypress Force",
+        "prior_weight": 0.00,
+        "subweights": {},
+        "default_enabled": False,
+        "note": "Ordinary keyboards do not expose keypress force; never inferred from dwell duration.",
+    },
+}
+
+
+def compute_renormalized_weights(
+    available_groups: set[str],
+    *,
+    stylometry_enabled: bool = False,
+) -> dict[str, float]:
+    """Renormalize eligible group prior weights to sum to 1.0."""
+    active: dict[str, float] = {}
+    for g_key, spec in PROVISIONAL_FEATURE_GROUPS.items():
+        if g_key == "keypress_force":
+            continue
+        if g_key == "linguistic_stylometry" and not stylometry_enabled:
+            continue
+        if g_key in available_groups and spec["prior_weight"] > 0:
+            active[g_key] = float(spec["prior_weight"])
+
+    total = sum(active.values())
+    if total <= 0:
+        return {}
+    return {k: round(v / total, 4) for k, v in active.items()}
+
+
+def detect_synthetic_input_anomaly(key_events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Flag robotic zero-variance or impossibly fast keystroke sequences."""
+    clean = sanitize_key_events(key_events)
+    if len(clean) < 10:
+        return {"suspected": False, "reason": None}
+    dwells = [k["dwell_ms"] for k in clean]
+    flights = [abs(k["flight_ms"]) for k in clean if k["flight_ms"] is not None]
+    dwell_std = float(np.std(dwells)) if dwells else 999.0
+    flight_std = float(np.std(flights)) if len(flights) >= 6 else 999.0
+    mean_flight = float(np.mean(flights)) if flights else 999.0
+
+    if dwell_std < 0.8 or (len(flights) >= 6 and flight_std < 1.0 and mean_flight < 15.0):
+        return {
+            "suspected": True,
+            "reason": "Near-zero timing variance or sub-15ms robotic inter-key intervals detected.",
+        }
+    return {"suspected": False, "reason": None}
 
 
 class CadenceTelemetryError(ValueError):
@@ -180,7 +293,15 @@ def extract_cadence_features(
     ent_pad = sum(1 for k in keys if k["key_class"] == "enter_numpad")
     bsp = sum(1 for k in keys if k["key_class"] == "backspace")
     dele = sum(1 for k in keys if k["key_class"] == "delete")
+    wasd_n = sum(1 for k in keys if k["key_class"] == "wasd_key")
+    arrow_n = sum(1 for k in keys if k["key_class"] == "arrow_key")
     shortcuts = sum(1 for k in keys if k["is_shortcut"] or k["key_class"] == "shortcut")
+    corr_latencies = [
+        k["flight_ms"]
+        for k in keys
+        if k["key_class"] in {"backspace", "delete"} and k["flight_ms"] is not None
+    ]
+    corr_latency_med, _ = _median_iqr(corr_latencies, default_med=0.0)
 
     shift_ratio, shift_n = _ratio(l_shift, r_shift)
     ctrl_ratio, ctrl_n = _ratio(l_ctrl, r_ctrl)
@@ -188,6 +309,8 @@ def extract_cadence_features(
     numpad_digit_ratio, digit_n = _ratio(num_pad, num_top)
     numpad_enter_ratio, enter_n = _ratio(ent_pad, ent_main)
     backspace_ratio, corr_n = _ratio(bsp, dele)
+    wasd_arrow_ratio, wasd_arrow_n = _ratio(wasd_n, arrow_n)
+    touchpad_n = sum(1 for m in mouse if m["event_type"] == "touchpad_gesture")
 
     # Mouse kinematics
     moves = sorted(
@@ -253,7 +376,9 @@ def extract_cadence_features(
         "numpad_digit_ratio": numpad_digit_ratio,
         "numpad_enter_ratio": numpad_enter_ratio,
         "backspace_delete_ratio": backspace_ratio,
+        "correction_latency_median_ms": corr_latency_med,
         "error_correction_rate": round(corr_n / max(total_keys, 1), 4),
+        "wasd_arrow_ratio": wasd_arrow_ratio,
         "shortcut_cadence_ratio": round(shortcuts / max(total_keys, 1), 4),
         "mouse_speed_median_px_s": speed_med,
         "mouse_speed_p90_px_s": speed_p90,
@@ -263,6 +388,7 @@ def extract_cadence_features(
         "double_click_gap_median_ms": dbl_gap_med,
         "drag_ratio": drag_ratio,
         "scroll_rate_per_min": round(scroll_rate, 2),
+        "touchpad_gesture_ratio": round(touchpad_n / max(len(mouse), 1), 4),
     }
 
     counts = {
@@ -273,10 +399,12 @@ def extract_cadence_features(
         "alt_count": alt_n,
         "digit_count": digit_n,
         "enter_count": enter_n,
+        "wasd_arrow_count": wasd_arrow_n,
         "correction_count": corr_n,
         "move_count": len(moves),
         "click_count": len(click_dwells),
         "scroll_count": len(scrolls),
+        "touchpad_count": touchpad_n,
     }
 
     habits: list[str] = []
