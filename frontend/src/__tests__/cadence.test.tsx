@@ -6,6 +6,7 @@ import {
   computeLiveCadenceStats,
   mapPhysicalKeyClass,
 } from "../pages/CadencePage";
+import { CadenceLockScreen } from "../components/CadenceLockScreen";
 
 describe("Genjutsu Cadence Behavioral Biometrics", () => {
   it("maps physical key classes without storing plaintext characters", () => {
@@ -78,5 +79,35 @@ describe("Genjutsu Cadence Behavioral Biometrics", () => {
     expect(enrolledHtml).toContain("Delete Baseline");
     expect(enrolledHtml).toContain("Session Comparison: verified");
     expect(enrolledHtml).toContain("87% match");
+    expect(enrolledHtml).toContain("PROVISIONAL");
+    expect(enrolledHtml).toContain("Biometric Fingerprint &amp; Weights");
+    expect(enrolledHtml).toContain("Enhanced Identity — Word Choice &amp; Hinglish Analysis");
+    expect(enrolledHtml).toContain("Cadence Lock &amp; Recovery");
+    expect(enrolledHtml).toContain("Encrypted Folders");
+    expect(enrolledHtml).toContain("Protected Applications");
+  });
+
+  it("renders CadenceLockScreen with challenge prompt, recovery option, and zero leaked similarity scores", () => {
+    const lockHtml = renderToStaticMarkup(
+      <CadenceLockScreen
+        autoLoad={false}
+        onUnlocked={() => {}}
+        initialChallenge={{
+          challenge_id: "chg_test_123",
+          paragraph: "Type this exact verification paragraph naturally without pasting.",
+          assurance_level: 1,
+          stylometry_required: false,
+          expires_at: Math.floor(Date.now() / 1000) + 120,
+        }}
+      />
+    );
+    expect(lockHtml).toContain("CADENCE LOCK");
+    expect(lockHtml).toContain("Type this exact verification paragraph naturally without pasting.");
+    expect(lockHtml).toContain("Unlock Genjutsu");
+    expect(lockHtml).toContain("Use Recovery Key");
+    expect(lockHtml).toContain("paste disabled");
+    expect(lockHtml).not.toContain("consistency_score");
+    expect(lockHtml).not.toContain("threshold");
+    expect(lockHtml).not.toContain("0.68");
   });
 });

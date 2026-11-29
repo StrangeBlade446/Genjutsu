@@ -776,3 +776,255 @@ export async function saveMirageEvidence(report: MirageReport): Promise<{ ok: bo
   if (!res.ok) throw new Error("Failed to save Mirage evidence");
   return res.json();
 }
+
+// Cadence 2.0 & Cadence Lock APIs
+const SESSION_KEY = "genjutsu_cadence_session";
+
+export function getCadenceSessionToken(): string | null {
+  try {
+    return sessionStorage.getItem(SESSION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setCadenceSessionToken(token: string | null): void {
+  try {
+    if (token) sessionStorage.setItem(SESSION_KEY, token);
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function sessionHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = getCadenceSessionToken();
+  return token ? { ...extra, "X-Genjutsu-Session": token } : extra;
+}
+
+export interface CadenceLockState {
+  enrolled: boolean;
+  calibration_status: string;
+  app_lock_enabled: boolean;
+  locked: boolean;
+  authenticated: boolean;
+  session_expires_at?: number | null;
+  recovery_configured: boolean;
+  stylometry_enabled: boolean;
+  cooldown_remaining_seconds: number;
+  failed_attempts: number;
+}
+
+export interface CadenceChallenge {
+  challenge_id: string;
+  paragraph: string;
+  style_prompt?: string | null;
+  assurance_level: number;
+  stylometry_required: boolean;
+  expires_at: number;
+}
+
+export async function fetchCadenceLockState(): Promise<CadenceLockState> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/state`, {
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch Cadence Lock state");
+  return res.json();
+}
+
+export async function setCadenceLockPolicy(enabled: boolean): Promise<CadenceLockState> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/policy`, {
+    method: "PUT",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update Cadence Lock policy");
+  }
+  return res.json();
+}
+
+export async function issueCadenceChallenge(assuranceLevel = 1): Promise<CadenceChallenge> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/challenge`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ assurance_level: assuranceLevel }),
+  });
+  if (!res.ok) throw new Error("Failed to issue typing challenge");
+  return res.json();
+}
+
+export async function unlockWithCadence(payload: {
+  challenge_id: string;
+  typed_text: string;
+  key_events: any[];
+  mouse_events: any[];
+  style_text?: string;
+  paste_detected?: boolean;
+  assurance_level?: number;
+}): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/unlock`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const detail = typeof data.detail === "object" ? data.detail.reason : data.detail;
+    throw new Error(detail || "Verification failed");
+  }
+  if (data.session_token) {
+    setCadenceSessionToken(data.session_token);
+  }
+  return data;
+}
+
+export async function logoutCadenceLock(): Promise<void> {
+  await fetch(`${API_BASE}/api/cadence/lock/logout`, {
+    method: "POST",
+    headers: sessionHeaders(),
+  }).catch(() => {});
+  setCadenceSessionToken(null);
+}
+
+export async function setupCadenceRecovery(): Promise<{ recovery_code: string; recovery_configured: boolean; note: string }> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/recovery/setup`, {
+    method: "POST",
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to setup recovery key");
+  return res.json();
+}
+
+export async function recoverWithCode(recoveryCode: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/lock/recovery/unlock`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ recovery_code: recoveryCode }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Invalid recovery code");
+  if (data.session_token) setCadenceSessionToken(data.session_token);
+  return data;
+}
+
+export async function updateCadenceStylometry(enabled: boolean, styleTexts: string[] = []): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/stylometry`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled, style_texts: styleTexts }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to update Enhanced Identity");
+  }
+  return res.json();
+}
+
+export async function deleteCadenceStylometry(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/stylometry`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Failed to delete linguistic profile");
+  return res.json();
+}
+
+export async function rollbackCadenceModel(): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/rollback`, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "No previous model version available");
+  }
+  return res.json();
+}
+
+export async function fetchProtectedFolders(): Promise<any[]> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders`, { headers: sessionHeaders() });
+  if (!res.ok) throw new Error("Failed to fetch protected folders");
+  const data = await res.json();
+  return data.folders || [];
+}
+
+export async function protectFolder(sourceDir: string, label?: string, assuranceLevel = 2): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders/protect`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ source_dir: sourceDir, label, assurance_level: assuranceLevel }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to protect folder");
+  }
+  return res.json();
+}
+
+export async function unlockProtectedFolder(folderId: string, destinationDir: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}/unlock`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ destination_dir: destinationDir }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to unlock folder");
+  }
+  return res.json();
+}
+
+export async function relockProtectedFolder(folderId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}/relock`, {
+    method: "POST",
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to relock folder");
+  return res.json();
+}
+
+export async function removeFolderProtection(folderId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/folders/${encodeURIComponent(folderId)}`, {
+    method: "DELETE",
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to remove folder protection");
+  return res.json();
+}
+
+export async function fetchProtectedApps(): Promise<any[]> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps`, { headers: sessionHeaders() });
+  if (!res.ok) throw new Error("Failed to fetch protected apps");
+  const data = await res.json();
+  return data.apps || [];
+}
+
+export async function registerProtectedApp(name: string, exePath: string, requestedMode = "protected_launcher"): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps`, {
+    method: "POST",
+    headers: sessionHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ name, exe_path: exePath, requested_mode: requestedMode }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to register application");
+  }
+  return res.json();
+}
+
+export async function launchProtectedApp(appId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps/${encodeURIComponent(appId)}/launch`, {
+    method: "POST",
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to launch application");
+  }
+  return res.json();
+}
+
+export async function removeProtectedApp(appId: string): Promise<any> {
+  const res = await fetch(`${API_BASE}/api/cadence/apps/${encodeURIComponent(appId)}`, {
+    method: "DELETE",
+    headers: sessionHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to remove application");
+  return res.json();
+}

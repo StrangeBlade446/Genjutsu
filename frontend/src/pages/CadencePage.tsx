@@ -9,11 +9,33 @@ import {
   Lock,
   Activity,
   Info,
+  KeyRound,
+  FolderLock,
+  AppWindow,
+  RotateCcw,
+  Sparkles,
 } from "lucide-react";
 import {
+  CadenceLockState,
   deleteCadenceProfile,
+  deleteCadenceStylometry,
   enrollCadence,
+  fetchCadenceLockState,
   fetchCadenceProfile,
+  fetchProtectedApps,
+  fetchProtectedFolders,
+  launchProtectedApp,
+  logoutCadenceLock,
+  protectFolder,
+  registerProtectedApp,
+  relockProtectedFolder,
+  removeFolderProtection,
+  removeProtectedApp,
+  rollbackCadenceModel,
+  setCadenceLockPolicy,
+  setupCadenceRecovery,
+  unlockProtectedFolder,
+  updateCadenceStylometry,
   verifyCadence,
 } from "../services/api";
 import { ModuleHeader } from "../components/ModuleHeader";
@@ -131,20 +153,38 @@ interface CadencePageProps {
   autoLoad?: boolean;
   initialProfile?: any;
   initialVerifyResult?: any;
+  initialLockState?: CadenceLockState | null;
 }
 
 export const CadencePage: React.FC<CadencePageProps> = ({
   autoLoad = true,
   initialProfile = null,
   initialVerifyResult = null,
+  initialLockState = null,
 }) => {
   const [profile, setProfile] = useState<any>(initialProfile);
+  const [lockState, setLockState] = useState<CadenceLockState | null>(initialLockState);
   const [consented, setConsented] = useState(Boolean(initialProfile?.consented));
   const [samples, setSamples] = useState<Array<{ key_events: any[]; mouse_events: any[] }>>([]);
   const [activeKeys, setActiveKeys] = useState<any[]>([]);
   const [activeMouse, setActiveMouse] = useState<any[]>([]);
   const [lastKeyBadge, setLastKeyBadge] = useState<string | null>(null);
   const [verifyResult, setVerifyResult] = useState<any>(initialVerifyResult);
+
+  // Enhanced Identity (Optional Linguistic Stylometry)
+  const [styleSampleInput, setStyleSampleInput] = useState("");
+  const [recoveryCodeShown, setRecoveryCodeShown] = useState<string | null>(null);
+
+  // Target B & Target C
+  const [folders, setFolders] = useState<any[]>([]);
+  const [apps, setApps] = useState<any[]>([]);
+  const [folderPath, setFolderPath] = useState("");
+  const [folderLabel, setFolderLabel] = useState("");
+  const [restoreDest, setRestoreDest] = useState("");
+  const [appName, setAppName] = useState("");
+  const [appExe, setAppExe] = useState("");
+
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [padTextCount, setPadTextCount] = useState(0);
@@ -156,8 +196,16 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const refreshProfile = useCallback(async () => {
     setError(null);
     try {
-      const p = await fetchCadenceProfile();
+      const [p, ls, fList, aList] = await Promise.all([
+        fetchCadenceProfile(),
+        fetchCadenceLockState().catch(() => null),
+        fetchProtectedFolders().catch(() => []),
+        fetchProtectedApps().catch(() => []),
+      ]);
       setProfile(p);
+      if (ls) setLockState(ls);
+      setFolders(fList);
+      setApps(aList);
     } catch (e: any) {
       setError(e?.message || "Failed to fetch Cadence behavioral profile.");
     }
@@ -255,6 +303,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
       setActiveKeys([]);
       setActiveMouse([]);
       setPadTextCount(0);
+      setStatusMsg("Provisional Cadence baseline enrolled & encrypted in Vault.");
       await refreshProfile();
     } catch (e: any) {
       setError(e?.message || "Failed to enroll Cadence baseline.");
@@ -284,22 +333,43 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const medians = profile?.baseline_medians || {};
   const leftShiftPct = Math.round((medians.left_shift_ratio ?? 0.5) * 100);
   const numpadPct = Math.round((medians.numpad_digit_ratio ?? 0.0) * 100);
+  const effectiveWeights: Record<string, number> = profile?.effective_weights || {};
 
   return (
     <div className="space-y-6 pb-8">
       <ModuleHeader
-        eyebrow="Module C • Genjutsu Cadence"
-        title="Behavioral Cadence"
+        eyebrow="Module C • Genjutsu Cadence 2.0"
+        title="Behavioral Cadence & Lock"
         subtitle="Consented keystroke timing and pointer kinematics stored DPAPI-encrypted. Zero characters or passwords recorded."
         badge={
-          <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
-            <Lock className="w-3 h-3" aria-hidden="true" />
-            <span>Zero Plaintext Stored</span>
-          </span>
+          <div className="flex flex-wrap gap-1.5">
+            <span className="gj-pill bg-[var(--gj-surface-muted)] border border-[var(--gj-border)] text-[var(--gj-text-secondary)]">
+              <Lock className="w-3 h-3" aria-hidden="true" />
+              <span>Zero Plaintext Stored</span>
+            </span>
+            {profile?.enrolled && (
+              <span
+                className={`gj-pill ${
+                  profile.calibration_status === "CALIBRATED"
+                    ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]"
+                    : "bg-[var(--gj-amber-soft)] text-[var(--gj-amber)]"
+                }`}
+              >
+                {profile.calibration_status || "PROVISIONAL"} (v{profile.model_version || 1})
+              </span>
+            )}
+          </div>
         }
       />
 
       <ErrorNotice error={error} onDismiss={() => setError(null)} />
+
+      {statusMsg && (
+        <div role="status" className="gj-card p-3.5 border-[var(--gj-emerald)] bg-[var(--gj-emerald-soft)] text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-[var(--gj-emerald)]" aria-hidden="true" />
+          <span>{statusMsg}</span>
+        </div>
+      )}
 
       {/* 1. Explicit Consent & Non-Punitive Guarantee */}
       <section aria-label="Enrollment Consent" className="gj-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -414,39 +484,60 @@ export const CadencePage: React.FC<CadencePageProps> = ({
           </div>
 
           <p className="text-[11px] text-[var(--gj-text-muted)]">
-            Enrollment requires 3 natural typing rounds (at least 30 key timing events total) stored DPAPI-encrypted in Vault.
+            First-run enrollment creates a PROVISIONAL profile (3 rounds, 30+ keys). Cross-session calibration advances it to CALIBRATED.
           </p>
         </section>
 
-        {/* 3. Keyboard Dynamics, Correction Signature, Mouse Behavior & Session Comparison */}
+        {/* 3. Biometric Fingerprint, Adaptive Weights & Drift */}
         <section aria-label="Behavioral Biometrics Fingerprint and Comparison" className="lg:col-span-6 gj-card p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="gj-section-title flex items-center gap-2">
               <Activity className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
-              <span>Biometric Fingerprint &amp; Drift</span>
+              <span>Biometric Fingerprint &amp; Weights</span>
             </h2>
-            {profile?.enrolled && (
-              <button
-                type="button"
-                onClick={async () => {
-                  setError(null);
-                  try {
-                    await deleteCadenceProfile();
-                    setVerifyResult(null);
-                    await refreshProfile();
-                  } catch (e: any) {
-                    setError(e?.message || "Failed to delete Cadence baseline.");
-                  }
-                }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gj-crimson)] hover:underline cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Delete Baseline</span>
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {profile?.has_previous_version && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      await rollbackCadenceModel();
+                      setStatusMsg("Rolled back Cadence model to previous snapshot.");
+                      await refreshProfile();
+                    } catch (e: any) {
+                      setError(e?.message);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gj-text-secondary)] hover:text-[var(--gj-text)] cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Rollback</span>
+                </button>
+              )}
+              {profile?.enrolled && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setError(null);
+                    try {
+                      await deleteCadenceProfile();
+                      setVerifyResult(null);
+                      await refreshProfile();
+                    } catch (e: any) {
+                      setError(e?.message || "Failed to delete Cadence baseline.");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--gj-crimson)] hover:underline cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Delete Baseline</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Live Measured Keyboard & Correction Metrics (only real measured values) */}
+          {/* Live Measured Keyboard & Correction Metrics */}
           <div className="gj-card-muted p-4 space-y-2.5 text-xs">
             <div className="font-mono text-[11px] uppercase tracking-wider text-[var(--gj-text-muted)]">
               Live Session Kinematics &amp; Correction Signature
@@ -475,7 +566,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 </strong>
               </div>
               <div>
-                <span className="text-[var(--gj-text-muted)]">Max Correction Streak: </span>
+                <span className="text-[var(--gj-text-muted)]">Max Streak: </span>
                 <strong className="text-[var(--gj-text)]">{liveStats.consecutiveCorrections}</strong>
               </div>
               <div>
@@ -503,12 +594,28 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold flex items-center gap-1.5 text-[var(--gj-emerald)]">
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    <span>Encrypted Baseline Active</span>
+                    <span>Encrypted Baseline Active ({profile.calibration_status || "PROVISIONAL"})</span>
                   </span>
                   <span className="font-mono text-[11px] tabular-nums text-[var(--gj-text-muted)]">
                     {profile.sample_count} samples • {profile.keyboard_events_count} keys
                   </span>
                 </div>
+
+                {/* Renormalized Feature Group Weights */}
+                {Object.keys(effectiveWeights).length > 0 && (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="text-[11px] font-mono uppercase text-[var(--gj-text-muted)]">
+                      Effective Renormalized Feature Weights (Force: 0%)
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.entries(effectiveWeights).map(([gk, w]) => (
+                        <span key={gk} className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)]">
+                          {gk.replace(/_/g, " ")}: {Math.round(Number(w) * 100)}%
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Handedness & Digit Layout Split Bars */}
                 <div className="space-y-2 text-[11px] font-mono">
@@ -531,14 +638,6 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     </div>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {(profile.habits || []).map((h: string, i: number) => (
-                    <span key={i} className="gj-pill bg-[var(--gj-surface)] border border-[var(--gj-border)]">
-                      {h}
-                    </span>
-                  ))}
-                </div>
               </div>
 
               {verifyResult && (
@@ -547,7 +646,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     <span className="font-bold flex items-center gap-1.5">
                       {verifyResult.status === "anomalous_deviation" ? (
                         <AlertTriangle className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
-                      ) : verifyResult.status === "inconclusive" || verifyResult.status === "insufficient_evidence" ? (
+                      ) : verifyResult.status === "inconclusive" || verifyResult.status === "insufficient_data" ? (
                         <Info className="w-4 h-4 text-[var(--gj-amber)]" aria-hidden="true" />
                       ) : (
                         <ShieldCheck className="w-4 h-4 text-[var(--gj-emerald)]" aria-hidden="true" />
@@ -588,6 +687,331 @@ export const CadencePage: React.FC<CadencePageProps> = ({
               )}
             </div>
           )}
+        </section>
+      </div>
+
+      {/* 4. Enhanced Identity — Word Choice & Hinglish Analysis (Opt-In) */}
+      <section aria-label="Word Choice and Hinglish Analysis" className="gj-card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="gj-section-title flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+              <span>Enhanced Identity — Word Choice &amp; Hinglish Analysis</span>
+            </h2>
+            <p className="text-xs text-[var(--gj-text-secondary)] mt-1 max-w-3xl">
+              Enhanced Identity analyzes your word choices, spelling variations (English/Hinglish), and expressive habits during approved Cadence typing exercises. This requires access to the text you type within those exercises only. Raw text is discarded immediately after feature extraction.
+            </p>
+          </div>
+          <span
+            className={`gj-pill ${
+              profile?.stylometry_enabled
+                ? "bg-[var(--gj-emerald-soft)] text-[var(--gj-emerald)]"
+                : "bg-[var(--gj-surface-muted)] border border-[var(--gj-border)]"
+            }`}
+          >
+            {profile?.stylometry_enabled ? "Opted-In (8% Prior)" : "Disabled (Default)"}
+          </span>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2.5 text-xs">
+          <input
+            type="text"
+            value={styleSampleInput}
+            onChange={(e) => setStyleSampleInput(e.target.value)}
+            placeholder="Optional natural reply sample (e.g. 'arre bro haan I will send u the colour file pls')"
+            aria-label="Optional style calibration sentence"
+            className="gj-input flex-1 px-3 py-2"
+          />
+          <button
+            type="button"
+            disabled={!profile?.enrolled}
+            onClick={async () => {
+              setError(null);
+              try {
+                await updateCadenceStylometry(true, styleSampleInput ? [styleSampleInput] : []);
+                setStyleSampleInput("");
+                setStatusMsg("Enhanced Identity (Linguistic Stylometry) enabled.");
+                await refreshProfile();
+              } catch (e: any) {
+                setError(e?.message);
+              }
+            }}
+            className="gj-btn-primary shrink-0"
+          >
+            Enable Enhanced Identity
+          </button>
+          {profile?.stylometry_enabled && (
+            <button
+              type="button"
+              onClick={async () => {
+                setError(null);
+                try {
+                  await deleteCadenceStylometry();
+                  setStatusMsg("Deleted linguistic stylometry profile and revoked text-analysis consent.");
+                  await refreshProfile();
+                } catch (e: any) {
+                  setError(e?.message);
+                }
+              }}
+              className="gj-btn-secondary shrink-0 text-[var(--gj-crimson)]"
+            >
+              Delete Linguistic Profile
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 5. Cadence Lock, Recovery & Protected Resources Manager */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Recovery & Application Lock Policy */}
+        <section aria-label="Cadence Lock Policy and Recovery" className="lg:col-span-4 gj-card p-5 space-y-4">
+          <h2 className="gj-section-title flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            <span>Cadence Lock &amp; Recovery</span>
+          </h2>
+
+          <div className="gj-card-muted p-3 space-y-1 text-xs">
+            <div>
+              Recovery Key:{" "}
+              <strong className={lockState?.recovery_configured ? "text-[var(--gj-emerald)]" : "text-[var(--gj-amber)]"}>
+                {lockState?.recovery_configured ? "Configured" : "Not Configured"}
+              </strong>
+            </div>
+            <div>
+              App Lock:{" "}
+              <strong>{lockState?.app_lock_enabled ? "Enabled (Backend Enforced)" : "Disabled"}</strong>
+            </div>
+          </div>
+
+          {recoveryCodeShown && (
+            <div className="gj-card-muted p-3 border-[var(--gj-amber)] text-xs font-mono space-y-1">
+              <div className="font-bold text-[var(--gj-amber)]">Save Recovery Key Offline (Shown Once):</div>
+              <div className="text-sm font-bold text-[var(--gj-text)] select-all">{recoveryCodeShown}</div>
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                setError(null);
+                try {
+                  const res = await setupCadenceRecovery();
+                  setRecoveryCodeShown(res.recovery_code);
+                  await refreshProfile();
+                } catch (e: any) {
+                  setError(e?.message);
+                }
+              }}
+              className="gj-btn-secondary"
+            >
+              Generate Recovery Key
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setError(null);
+                try {
+                  await setCadenceLockPolicy(!lockState?.app_lock_enabled);
+                  await refreshProfile();
+                } catch (e: any) {
+                  setError(e?.message);
+                }
+              }}
+              className="gj-btn-primary"
+            >
+              {lockState?.app_lock_enabled ? "Disable App Lock" : "Enable App Lock"}
+            </button>
+
+            {lockState?.app_lock_enabled && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await logoutCadenceLock();
+                  window.location.reload();
+                }}
+                className="gj-btn-secondary"
+              >
+                Lock Now
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Target B: Encrypted Folder Vault */}
+        <section aria-label="Protected Encrypted Folders" className="lg:col-span-4 gj-card p-5 space-y-3">
+          <h2 className="gj-section-title flex items-center gap-2">
+            <FolderLock className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            <span>Encrypted Folders ({folders.length})</span>
+          </h2>
+          <div className="space-y-2 text-xs">
+            <input
+              type="text"
+              value={folderPath}
+              onChange={(e) => setFolderPath(e.target.value)}
+              placeholder="Folder path (e.g. C:\Docs\Sensitive)"
+              className="gj-input w-full px-3 py-1.5 font-mono"
+            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={folderLabel}
+                onChange={(e) => setFolderLabel(e.target.value)}
+                placeholder="Label (optional)"
+                className="gj-input flex-1 px-3 py-1.5"
+              />
+              <button
+                type="button"
+                disabled={!folderPath.trim()}
+                onClick={async () => {
+                  setError(null);
+                  try {
+                    await protectFolder(folderPath.trim(), folderLabel.trim() || undefined);
+                    setFolderPath("");
+                    setFolderLabel("");
+                    await refreshProfile();
+                  } catch (e: any) {
+                    setError(e?.message);
+                  }
+                }}
+                className="gj-btn-primary shrink-0"
+              >
+                Encrypt
+              </button>
+            </div>
+            <input
+              type="text"
+              value={restoreDest}
+              onChange={(e) => setRestoreDest(e.target.value)}
+              placeholder="Restore destination path for unlock"
+              className="gj-input w-full px-3 py-1.5 font-mono"
+            />
+          </div>
+          <div className="space-y-2 max-h-40 overflow-y-auto gj-scroll-thin text-xs">
+            {folders.map((f) => (
+              <div key={f.folder_id} className="gj-card-muted p-2.5 space-y-1.5">
+                <div className="flex justify-between font-bold">
+                  <span>{f.label}</span>
+                  <span className="gj-pill bg-[var(--gj-surface)]">{f.locked ? "Locked" : "Unlocked"}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    disabled={!restoreDest.trim()}
+                    onClick={async () => {
+                      await unlockProtectedFolder(f.folder_id, restoreDest.trim());
+                      await refreshProfile();
+                    }}
+                    className="gj-btn-secondary py-1 px-2 min-h-0"
+                  >
+                    Decrypt to Dest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await relockProtectedFolder(f.folder_id);
+                      await refreshProfile();
+                    }}
+                    className="gj-btn-secondary py-1 px-2 min-h-0"
+                  >
+                    Relock
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await removeFolderProtection(f.folder_id);
+                      await refreshProfile();
+                    }}
+                    className="gj-btn-secondary py-1 px-2 min-h-0 text-[var(--gj-crimson)]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Target C: Protected Applications */}
+        <section aria-label="Protected Applications" className="lg:col-span-4 gj-card p-5 space-y-3">
+          <h2 className="gj-section-title flex items-center gap-2">
+            <AppWindow className="w-4 h-4 text-[var(--gj-crimson)]" aria-hidden="true" />
+            <span>Protected Applications ({apps.length})</span>
+          </h2>
+          <div className="space-y-2 text-xs">
+            <input
+              type="text"
+              value={appName}
+              onChange={(e) => setAppName(e.target.value)}
+              placeholder="App Name (e.g. KeePassXC)"
+              className="gj-input w-full px-3 py-1.5"
+            />
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={appExe}
+                onChange={(e) => setAppExe(e.target.value)}
+                placeholder="Executable path (.exe)"
+                className="gj-input flex-1 px-3 py-1.5 font-mono"
+              />
+              <button
+                type="button"
+                disabled={!appName.trim() || !appExe.trim()}
+                onClick={async () => {
+                  setError(null);
+                  try {
+                    await registerProtectedApp(appName.trim(), appExe.trim());
+                    setAppName("");
+                    setAppExe("");
+                    await refreshProfile();
+                  } catch (e: any) {
+                    setError(e?.message);
+                  }
+                }}
+                className="gj-btn-primary shrink-0"
+              >
+                Protect
+              </button>
+            </div>
+          </div>
+          <div className="space-y-2 max-h-40 overflow-y-auto gj-scroll-thin text-xs">
+            {apps.map((a) => (
+              <div key={a.app_id} className="gj-card-muted p-2.5 space-y-1">
+                <div className="flex justify-between font-bold">
+                  <span>{a.name}</span>
+                  <span className="gj-pill bg-[var(--gj-surface)]">Launcher Mode</span>
+                </div>
+                <div className="text-[11px] text-[var(--gj-text-muted)]">{a.limitation}</div>
+                <div className="flex gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setError(null);
+                      try {
+                        await launchProtectedApp(a.app_id);
+                      } catch (e: any) {
+                        setError(e?.message);
+                      }
+                    }}
+                    className="gj-btn-secondary py-1 px-2 min-h-0"
+                  >
+                    Launch via Cadence
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await removeProtectedApp(a.app_id);
+                      await refreshProfile();
+                    }}
+                    className="gj-btn-secondary py-1 px-2 min-h-0 text-[var(--gj-crimson)]"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </div>

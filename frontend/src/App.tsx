@@ -13,8 +13,15 @@ import { Sidebar } from "./components/Sidebar";
 import { CircularNav } from "./components/CircularNav";
 import { GenjutsuEyeLoader } from "./components/GenjutsuEyeLoader";
 import { AlertToastOverlay } from "./components/AlertToastOverlay";
+import { CadenceLockScreen } from "./components/CadenceLockScreen";
 import { useTrustwireWS } from "./hooks/useTrustwireWS";
-import { CaptureSource, fetchCaptureSources, triggerEmergencyStop } from "./services/api";
+import {
+  CadenceLockState,
+  CaptureSource,
+  fetchCadenceLockState,
+  fetchCaptureSources,
+  triggerEmergencyStop,
+} from "./services/api";
 
 // Code-split application pages
 const LandingPage = lazy(() =>
@@ -103,6 +110,16 @@ const AppContent: React.FC = () => {
   } = useTrustwireWS();
 
   const [sources, setSources] = useState<CaptureSource[]>([]);
+  const [lockState, setLockState] = useState<CadenceLockState | null>(null);
+
+  const refreshLockState = useCallback(async () => {
+    try {
+      const st = await fetchCadenceLockState();
+      setLockState(st);
+    } catch {
+      // Backend offline or uninitialized
+    }
+  }, []);
 
   const loadSources = useCallback(async () => {
     try {
@@ -117,7 +134,8 @@ const AppContent: React.FC = () => {
 
   useEffect(() => {
     loadSources();
-  }, [isConnected, loadSources]);
+    refreshLockState();
+  }, [isConnected, loadSources, refreshLockState]);
 
   useEffect(() => {
     if (navigationType === "PUSH") {
@@ -171,6 +189,11 @@ const AppContent: React.FC = () => {
           isInitialLaunch={true}
           minDurationMs={1500}
         />
+      )}
+
+      {/* 1B. CADENCE LOCK GATE (WHEN BACKEND ENFORCES APP LOCK) */}
+      {!isLanding && lockState?.locked && (
+        <CadenceLockScreen onUnlocked={refreshLockState} />
       )}
 
       {/* 2. PERMANENT LEFT SIDEBAR */}
