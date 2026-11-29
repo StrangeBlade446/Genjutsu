@@ -42,7 +42,7 @@ def _compute_group_availability(counts: dict[str, int], stylometry_enabled: bool
         avail.add("modifier_preferences")
     if counts.get("digit_count", 0) > 0 or counts.get("enter_count", 0) > 0 or counts.get("wasd_arrow_count", 0) > 0:
         avail.add("alternative_keys")
-    if counts.get("move_count", 0) > 0 or counts.get("click_count", 0) > 0 or counts.get("touchpad_count", 0) > 0:
+    if counts.get("move_count", 0) >= 12 or counts.get("touchpad_count", 0) >= 4:
         avail.add("mouse_behavior")
     if stylometry_enabled:
         avail.add("linguistic_stylometry")

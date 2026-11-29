@@ -1014,8 +1014,9 @@ export const CadencePage: React.FC<CadencePageProps> = ({
               />
               <button
                 type="button"
-                disabled={!folderPath.trim()}
+                disabled={busy || !folderPath.trim()}
                 onClick={async () => {
+                  setBusy(true);
                   setError(null);
                   setFolderFeedback(null);
                   const cleanedPath = folderPath.trim().replace(/^["']+|["']+$/g, "");
@@ -1036,6 +1037,8 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     const msg = e?.message || "Failed to lock folder.";
                     setFolderFeedback(`Error: ${msg}`);
                     setError(msg);
+                  } finally {
+                    setBusy(false);
                   }
                 }}
                 className="gj-btn-primary shrink-0"
@@ -1182,8 +1185,9 @@ export const CadencePage: React.FC<CadencePageProps> = ({
               />
               <button
                 type="button"
-                disabled={!appName.trim() || !appExe.trim()}
+                disabled={busy || !appName.trim() || !appExe.trim()}
                 onClick={async () => {
+                  setBusy(true);
                   setError(null);
                   setAppFeedback(null);
                   const cleanedExe = appExe.trim().replace(/^["']+|["']+$/g, "");
@@ -1197,6 +1201,8 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     const msg = e?.message || "Failed to protect app.";
                     setAppFeedback(`Error: ${msg}`);
                     setError(msg);
+                  } finally {
+                    setBusy(false);
                   }
                 }}
                 className="gj-btn-primary shrink-0"

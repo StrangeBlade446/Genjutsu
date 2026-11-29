@@ -263,6 +263,15 @@ def test_relaxed_typo_accuracy_and_random_paragraphs_and_resource_lock_toggle(tm
         assert client.delete(f"/api/cadence/folders/{tl_id}").status_code == 200
         assert (true_src / "vaulted.txt").read_text(encoding="utf-8") == "true lock secret"
 
+        # Calling protect twice on the exact same folder deduplicates instead of creating 2 entries
+        dup1 = client.post("/api/cadence/folders/protect", json={"source_dir": f'"{true_src}"', "remove_originals": False}).json()
+        dup2 = client.post("/api/cadence/folders/protect", json={"source_dir": str(true_src), "remove_originals": True}).json()
+        assert dup1["folder_id"] == dup2["folder_id"]
+        assert dup2["originals_removed"] is True
+        assert not true_src.exists()
+        assert client.delete(f"/api/cadence/folders/{dup2['folder_id']}").status_code == 200
+        assert true_src.exists()
+
         # Windows app discovery & lock toggle
         disc = client.get("/api/cadence/apps/discover")
         assert disc.status_code == 200

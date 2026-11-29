@@ -411,9 +411,29 @@ class ProtectedFolderManager:
         if not self.index_path.exists():
             return {}
         try:
-            return json.loads(self.index_path.read_text(encoding="utf-8"))
+            raw: dict[str, dict[str, Any]] = json.loads(self.index_path.read_text(encoding="utf-8"))
         except Exception:
             return {}
+        # Deduplicate legacy entries sharing the same normalized original_path (keep latest)
+        by_path: dict[str, tuple[str, dict[str, Any]]] = {}
+        changed = False
+        for fid, entry in raw.items():
+            norm = os.path.normcase(os.path.normpath(str(entry.get("original_path") or "")))
+            prev = by_path.get(norm)
+            if prev:
+                changed = True
+                prev_fid, prev_entry = prev
+                if float(entry.get("created_at", 0.0)) >= float(prev_entry.get("created_at", 0.0)):
+                    by_path[norm] = (fid, entry)
+                    shutil.rmtree(self.root / prev_fid, ignore_errors=True)
+                else:
+                    shutil.rmtree(self.root / fid, ignore_errors=True)
+            else:
+                by_path[norm] = (fid, entry)
+        deduped = {fid: entry for fid, entry in by_path.values()}
+        if changed:
+            self._save_index(deduped)
+        return deduped
 
     def _save_index(self, data: dict[str, dict[str, Any]]) -> None:
         self.index_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
@@ -436,7 +456,17 @@ class ProtectedFolderManager:
         if src.is_symlink():
             raise ValueError("Symbolic link folders are not permitted for security.")
 
-        folder_id = uuid.uuid4().hex[:12]
+        idx = self._load_index()
+        norm_src = os.path.normcase(os.path.normpath(str(src)))
+        existing_fid = next(
+            (
+                fid
+                for fid, e in idx.items()
+                if os.path.normcase(os.path.normpath(str(e.get("original_path") or ""))) == norm_src
+            ),
+            None,
+        )
+        folder_id = existing_fid or uuid.uuid4().hex[:12]
         enc_dir = self.root / folder_id
         enc_dir.mkdir(parents=True, exist_ok=True)
 
@@ -469,8 +499,13 @@ class ProtectedFolderManager:
 
         originals_removed = False
         if remove_originals:
-            shutil.rmtree(src, ignore_errors=False)
-            originals_removed = True
+            try:
+                shutil.rmtree(src, ignore_errors=False)
+                originals_removed = True
+            except PermissionError as exc:
+                raise ValueError(
+                    f"Cannot remove plaintext folder '{src}' because a File Explorer window or program has it open. Close that window and try again."
+                ) from exc
 
         entry = {
             "folder_id": folder_id,
@@ -488,7 +523,6 @@ class ProtectedFolderManager:
                 else "Originals remain untouched until you verify decrypted export or enable True Lock."
             ),
         }
-        idx = self._load_index()
         idx[folder_id] = entry
         self._save_index(idx)
         return entry
@@ -586,8 +620,13 @@ class ProtectedFolderManager:
                 manifest = self._encrypt_dir_to_vault(orig, folder_id)
                 entry["file_count"] = len(manifest)
                 if entry.get("originals_removed", True):
-                    shutil.rmtree(orig, ignore_errors=False)
-                    entry["originals_removed"] = True
+                    try:
+                        shutil.rmtree(orig, ignore_errors=False)
+                        entry["originals_removed"] = True
+                    except PermissionError as exc:
+                        raise ValueError(
+                            f"Cannot remove plaintext folder '{orig}' because it is open in File Explorer or another program. Close it and retry."
+                        ) from exc
             entry["locked"] = True
         idx[folder_id] = entry
         self._save_index(idx)
@@ -646,6 +685,15 @@ class ProtectedAppManager:
             )
 
         apps = self.list_apps()
+        norm_exe = os.path.normcase(os.path.normpath(str(exe)))
+        for existing in apps:
+            if os.path.normcase(os.path.normpath(str(existing.get("exe_path") or ""))) == norm_exe:
+                existing["name"] = name.strip()
+                existing["locked"] = True
+                existing["exists"] = exe.exists()
+                self.vault.set_preference("cadence_protected_apps", apps)
+                return existing
+
         entry = {
             "app_id": uuid.uuid4().hex[:10],
             "name": name.strip(),
