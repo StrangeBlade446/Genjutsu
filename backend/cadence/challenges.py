@@ -78,6 +78,9 @@ class ChallengeManager:
         *,
         assurance_level: int = 1,
         stylometry_enabled: bool = False,
+        user_sid: str | None = None,
+        available_groups: list[str] | None = None,
+        model_maturity: str = "provisional",
     ) -> dict[str, Any]:
         now = time.time()
         # Prune expired challenges
@@ -85,9 +88,16 @@ class ChallengeManager:
         for cid in expired:
             self._active.pop(cid, None)
 
-        paragraph = secrets.choice(CHALLENGE_CORPUS)
-        if assurance_level >= 3:
-            second = secrets.choice([p for p in CHALLENGE_CORPUS if p != paragraph] or CHALLENGE_CORPUS)
+        # Adaptive selection: prioritize digit/punctuation-rich prompts when modifier/alt-key groups are active
+        pool = list(CHALLENGE_CORPUS)
+        if available_groups and ("alternative_keys" in available_groups or "modifier_preferences" in available_groups):
+            rich = [p for p in pool if any(ch.isdigit() for ch in p) and any(ch in ";:,." for ch in p)]
+            if rich:
+                pool = rich
+
+        paragraph = secrets.choice(pool)
+        if assurance_level >= 3 or model_maturity in {"drift_suspected", "recalibration_required"}:
+            second = secrets.choice([p for p in pool if p != paragraph] or pool)
             paragraph = f"{paragraph} {second}"
 
         challenge_id = secrets.token_urlsafe(16)
@@ -98,6 +108,8 @@ class ChallengeManager:
             "style_prompt": style_prompt,
             "assurance_level": assurance_level,
             "stylometry_required": stylometry_enabled,
+            "bound_user_sid": user_sid,
+            "model_maturity": model_maturity,
             "created_at": now,
             "expires_at": now + self.ttl_seconds,
             "used": False,
@@ -105,10 +117,17 @@ class ChallengeManager:
         self._active[challenge_id] = record
         return dict(record)
 
-    def consume_challenge(self, challenge_id: str) -> tuple[dict[str, Any] | None, str | None]:
+    def consume_challenge(
+        self,
+        challenge_id: str,
+        *,
+        user_sid: str | None = None,
+    ) -> tuple[dict[str, Any] | None, str | None]:
         rec = self._active.get(challenge_id)
         if not rec:
             return None, "Invalid or unknown challenge ID."
+        if rec.get("bound_user_sid") and user_sid and rec["bound_user_sid"] != user_sid:
+            return None, "Challenge session binding mismatch."
         if rec["used"]:
             return None, "Challenge replay rejected: this challenge has already been used."
         if time.time() > rec["expires_at"]:

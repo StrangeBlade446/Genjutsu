@@ -56,6 +56,33 @@ class CadenceLockService:
         self._sessions: dict[str, dict[str, Any]] = {}
         self._failed_attempts: dict[str, int] = {}
         self._cooldown_until: dict[str, float] = {}
+        self._seen_trace_hashes: dict[str, set[str]] = {}
+        self._audit_log: list[dict[str, Any]] = []
+
+    def _log_audit(self, user_sid: str, outcome: str, status: str, detail: str = "") -> None:
+        self._audit_log.append(
+            {
+                "ts": round(time.time(), 2),
+                "user_sid": user_sid,
+                "outcome": outcome,
+                "status": status,
+                "detail": detail,
+            }
+        )
+        if len(self._audit_log) > 100:
+            self._audit_log = self._audit_log[-100:]
+
+    def get_audit_log(self, user_sid: str) -> list[dict[str, Any]]:
+        return [e for e in reversed(self._audit_log) if e["user_sid"] == user_sid]
+
+    @staticmethod
+    def _trace_fingerprint(key_events: list[dict[str, Any]]) -> str:
+        # Quantized timing sequence hash (0.5ms resolution) to detect exact recorded replay across challenges
+        seq = "|".join(
+            f"{round(float(k.get('dwell_ms') or 0.0) * 2) / 2}:{round(float(k.get('flight_ms') or 0.0) * 2) / 2}"
+            for k in key_events[:80]
+        )
+        return hashlib.sha256(seq.encode("utf-8")).hexdigest()
 
     def get_lock_state(self, user_sid: str, token: str | None = None) -> dict[str, Any]:
         prof = self.engine.get_profile_status(user_sid)
@@ -141,6 +168,9 @@ class CadenceLockService:
         ch = self.challenges.issue_challenge(
             assurance_level=level,
             stylometry_enabled=bool(prof.get("stylometry_enabled", False)),
+            user_sid=user_sid,
+            available_groups=prof.get("available_groups", []),
+            model_maturity=prof.get("model_maturity", "provisional"),
         )
         return {
             "challenge_id": ch["challenge_id"],
@@ -168,25 +198,31 @@ class CadenceLockService:
         cooldown_until = self._cooldown_until.get(user_sid, 0.0)
         if now < cooldown_until:
             wait_s = round(cooldown_until - now, 1)
+            self._log_audit(user_sid, "RECOVERY_REQUIRED", "cooldown_active", f"wait={wait_s}s")
             return {
                 "authenticated": False,
+                "outcome": "RECOVERY_REQUIRED",
                 "status": "cooldown_active",
-                "reason": f"Too many failed attempts. Wait {wait_s}s before retrying.",
+                "reason": f"Too many failed attempts. Wait {wait_s}s before retrying or use your recovery key.",
             }
 
         if paste_detected:
             self._record_failure(user_sid, "paste_rejected")
+            self._log_audit(user_sid, "FAILED_INTEGRITY", "paste_rejected")
             return {
                 "authenticated": False,
+                "outcome": "FAILED_INTEGRITY",
                 "status": "paste_rejected",
                 "reason": "Pasted text cannot be used as a physical typing biometric sample.",
             }
 
-        ch, ch_err = self.challenges.consume_challenge(challenge_id)
+        ch, ch_err = self.challenges.consume_challenge(challenge_id, user_sid=user_sid)
         if ch_err or not ch:
             self._record_failure(user_sid, "invalid_challenge")
+            self._log_audit(user_sid, "FAILED_INTEGRITY", "invalid_challenge")
             return {
                 "authenticated": False,
+                "outcome": "FAILED_INTEGRITY",
                 "status": "invalid_challenge",
                 "reason": ch_err or "Invalid challenge.",
             }
@@ -194,18 +230,37 @@ class CadenceLockService:
         acc_ok, _, acc_err = verify_challenge_accuracy(ch["paragraph"], typed_text)
         if not acc_ok:
             self._record_failure(user_sid, "challenge_text_mismatch")
+            self._log_audit(user_sid, "FAILED_INTEGRITY", "challenge_incomplete")
             return {
                 "authenticated": False,
+                "outcome": "FAILED_INTEGRITY",
                 "status": "challenge_incomplete",
                 "reason": acc_err,
             }
+
+        # Recorded timing replay check across challenges
+        if len(key_events) >= 10:
+            fp = self._trace_fingerprint(key_events)
+            seen = self._seen_trace_hashes.setdefault(user_sid, set())
+            if fp in seen:
+                self._record_failure(user_sid, "timing_replay_detected")
+                self._log_audit(user_sid, "FAILED_INTEGRITY", "timing_replay_detected")
+                return {
+                    "authenticated": False,
+                    "outcome": "FAILED_INTEGRITY",
+                    "status": "timing_replay_detected",
+                    "reason": "Exact timing sequence replay detected across challenges.",
+                }
+            seen.add(fp)
 
         level = max(1, min(3, int(assurance_level or ch["assurance_level"])))
         policy = _POLICY_THRESHOLDS[level]
 
         if level >= 3 and not independent_auth_verified:
+            self._log_audit(user_sid, "INCONCLUSIVE", "additional_factor_required")
             return {
                 "authenticated": False,
+                "outcome": "INCONCLUSIVE",
                 "status": "additional_factor_required",
                 "reason": "Level 3 high-sensitivity unlock requires independent authenticator confirmation.",
             }
@@ -213,8 +268,10 @@ class CadenceLockService:
         if ch.get("stylometry_required") and style_text:
             sq_ok, sq_err = check_style_response_quality(style_text)
             if not sq_ok:
+                self._log_audit(user_sid, "INCONCLUSIVE", "insufficient_evidence")
                 return {
                     "authenticated": False,
+                    "outcome": "INCONCLUSIVE",
                     "status": "insufficient_evidence",
                     "reason": sq_err,
                 }
@@ -229,25 +286,48 @@ class CadenceLockService:
 
         if verify_res.get("synthetic_input_suspected"):
             self._record_failure(user_sid, "synthetic_input")
+            self._log_audit(user_sid, "FAILED_INTEGRITY", "synthetic_input")
             return {
                 "authenticated": False,
+                "outcome": "FAILED_INTEGRITY",
                 "status": "rejected",
                 "reason": "Automated or synthetic input timing rejected.",
             }
 
         score = verify_res.get("consistency_score")
-        if not verify_res.get("enrolled") or score is None:
+        if not verify_res.get("enrolled") or score is None or verify_res.get("outcome") == "INCONCLUSIVE":
+            self._log_audit(user_sid, "INCONCLUSIVE", "insufficient_evidence")
             return {
                 "authenticated": False,
+                "outcome": "INCONCLUSIVE",
                 "status": "insufficient_evidence",
-                "reason": "Insufficient behavioral evidence to unlock. Request a new challenge or use recovery.",
+                "reason": "Insufficient or inconclusive behavioral evidence to unlock. Request a new challenge or use recovery.",
             }
 
-        if float(score) < policy["min_score"]:
+        prof_status = self.engine.get_profile_status(user_sid)
+        if prof_status.get("model_maturity") == "recalibration_required":
+            self._log_audit(user_sid, "RECOVERY_REQUIRED", "recalibration_required")
+            return {
+                "authenticated": False,
+                "outcome": "RECOVERY_REQUIRED",
+                "status": "recalibration_required",
+                "reason": "Profile drift requires recovery key unlock and recalibration.",
+            }
+
+        validated_t = prof_status.get("validated_threshold")
+        effective_threshold = (
+            max(policy["min_score"], float(validated_t))
+            if isinstance(validated_t, (int, float))
+            else policy["min_score"]
+        )
+
+        if float(score) < effective_threshold or verify_res.get("outcome") == "INCONSISTENT":
             self._record_failure(user_sid, "biometric_mismatch")
+            self._log_audit(user_sid, "INCONSISTENT", "verification_failed")
             # Never expose exact numeric score or threshold to unauthenticated callers
             return {
                 "authenticated": False,
+                "outcome": "INCONSISTENT",
                 "status": "verification_failed",
                 "reason": "Typing pattern did not meet the required policy assurance. Retry with a fresh challenge or use recovery.",
             }
@@ -255,6 +335,7 @@ class CadenceLockService:
         self._failed_attempts[user_sid] = 0
         self._cooldown_until[user_sid] = 0.0
         session = self._issue_session(user_sid, assurance_level=level, method="cadence_biometric")
+        self._log_audit(user_sid, "CONSISTENT", "unlocked", f"level={level}")
         self.bus.publish(
             CoreEvent(
                 topic="cadence.lock.unlocked",
@@ -264,6 +345,7 @@ class CadenceLockService:
         )
         return {
             "authenticated": True,
+            "outcome": "CONSISTENT",
             "status": "unlocked",
             "assurance_level": level,
             **session,

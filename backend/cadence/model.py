@@ -8,6 +8,12 @@ from typing import Any
 
 import numpy as np
 
+from backend.cadence.ensemble import (
+    FEATURE_SPECS,
+    MultiModelVerifier,
+    calibrate_thresholds_from_partitions,
+    learn_personalized_weights,
+)
 from backend.cadence.features import (
     PROVISIONAL_FEATURE_GROUPS,
     compute_renormalized_weights,
@@ -27,32 +33,7 @@ MIN_PROBE_EVENTS = 12
 CROSS_SESSION_CALIBRATION_TARGET = 3
 
 # Sensitivity floors & provisional engineering-prior weights grouped by research family
-_FEATURE_SPECS: dict[str, dict[str, Any]] = {
-    "dwell_median_ms": {"floor_scale": 14.0, "weight": 1.5, "group": "temporal_dynamics", "label": "Key hold dwell time (ms)"},
-    "dwell_iqr_ms": {"floor_scale": 12.0, "weight": 0.75, "group": "temporal_dynamics", "label": "Dwell spread IQR (ms)"},
-    "flight_median_ms": {"floor_scale": 20.0, "weight": 1.6, "group": "temporal_dynamics", "label": "Inter-key flight time (ms)"},
-    "flight_iqr_ms": {"floor_scale": 18.0, "weight": 0.8, "group": "temporal_dynamics", "label": "Flight spread IQR (ms)"},
-    "rollover_ratio": {"floor_scale": 0.12, "weight": 1.1, "group": "temporal_dynamics", "label": "Key rollover overlap ratio"},
-    "pause_burst_ratio": {"floor_scale": 0.12, "weight": 0.85, "group": "temporal_dynamics", "label": "Hesitation pause ratio"},
-    "typing_cpm_est": {"floor_scale": 45.0, "weight": 1.0, "group": "correction_behavior", "label": "Typing speed (CPM)"},
-    "correction_latency_median_ms": {"floor_scale": 35.0, "weight": 0.8, "group": "correction_behavior", "label": "Correction latency (ms)", "requires": "correction_count"},
-    "backspace_delete_ratio": {"floor_scale": 0.18, "weight": 0.9, "group": "correction_behavior", "label": "Backspace vs Delete ratio", "requires": "correction_count"},
-    "error_correction_rate": {"floor_scale": 0.05, "weight": 0.85, "group": "correction_behavior", "label": "Correction frequency"},
-    "left_shift_ratio": {"floor_scale": 0.14, "weight": 1.8, "group": "modifier_preferences", "label": "Left vs Right Shift preference", "requires": "shift_count"},
-    "left_ctrl_ratio": {"floor_scale": 0.16, "weight": 1.25, "group": "modifier_preferences", "label": "Left vs Right Ctrl preference", "requires": "ctrl_count"},
-    "left_alt_ratio": {"floor_scale": 0.16, "weight": 1.15, "group": "modifier_preferences", "label": "Left vs Right Alt preference", "requires": "alt_count"},
-    "numpad_digit_ratio": {"floor_scale": 0.14, "weight": 1.7, "group": "alternative_keys", "label": "Numpad vs top-row digit usage", "requires": "digit_count"},
-    "numpad_enter_ratio": {"floor_scale": 0.16, "weight": 1.3, "group": "alternative_keys", "label": "Numpad Enter vs main Enter", "requires": "enter_count"},
-    "wasd_arrow_ratio": {"floor_scale": 0.16, "weight": 1.0, "group": "alternative_keys", "label": "WASD vs Arrow preference", "requires": "wasd_arrow_count"},
-    "mouse_speed_median_px_s": {"floor_scale": 160.0, "weight": 1.0, "group": "mouse_behavior", "label": "Cursor median speed", "requires": "move_count"},
-    "mouse_speed_p90_px_s": {"floor_scale": 300.0, "weight": 0.85, "group": "mouse_behavior", "label": "Cursor burst speed (p90)", "requires": "move_count"},
-    "mouse_accel_median_px_s2": {"floor_scale": 450.0, "weight": 0.85, "group": "mouse_behavior", "label": "Cursor acceleration", "requires": "move_count"},
-    "mouse_curvature_mean": {"floor_scale": 0.25, "weight": 1.0, "group": "mouse_behavior", "label": "Cursor path curvature", "requires": "move_count"},
-    "click_dwell_median_ms": {"floor_scale": 25.0, "weight": 1.0, "group": "mouse_behavior", "label": "Click hold duration (ms)", "requires": "click_count"},
-    "drag_ratio": {"floor_scale": 0.18, "weight": 0.8, "group": "mouse_behavior", "label": "Drag motion ratio", "requires": "move_count"},
-    "touchpad_gesture_ratio": {"floor_scale": 0.18, "weight": 0.75, "group": "mouse_behavior", "label": "Touchpad gesture ratio", "requires": "touchpad_count"},
-    "shortcut_cadence_ratio": {"floor_scale": 0.06, "weight": 0.85, "group": "modifier_preferences", "label": "Shortcut usage rate"},
-}
+_FEATURE_SPECS = FEATURE_SPECS
 
 
 def _compute_group_availability(counts: dict[str, int], stylometry_enabled: bool) -> set[str]:
@@ -144,6 +125,12 @@ class CadenceEngine:
                     k: v["prior_weight"] for k, v in PROVISIONAL_FEATURE_GROUPS.items()
                 },
                 "effective_weights": {},
+                "model_maturity": "not_enrolled",
+                "learned_weights": {},
+                "feature_reliability": {},
+                "validated_threshold": None,
+                "validation_report": None,
+                "drift_streak": 0,
                 "requirements": {
                     "min_samples": MIN_ENROLLMENT_SAMPLES,
                     "min_keyboard_events": MIN_ENROLLMENT_KEY_EVENTS,
@@ -156,6 +143,7 @@ class CadenceEngine:
             "consented": enrolled["consented"],
             "consent_timestamp": enrolled["consent_timestamp"],
             "calibration_status": prof.get("calibration_status", "PROVISIONAL"),
+            "model_maturity": prof.get("model_maturity", "provisional"),
             "cross_session_count": prof.get("cross_session_count", 1),
             "model_version": prof.get("model_version", 1),
             "has_previous_version": bool(prof.get("previous_profile")),
@@ -169,6 +157,11 @@ class CadenceEngine:
             "baseline_medians": prof.get("medians", {}),
             "prior_weights": prof.get("prior_weights", {}),
             "effective_weights": prof.get("effective_weights", {}),
+            "learned_weights": prof.get("learned_weights", {}),
+            "feature_reliability": prof.get("feature_reliability", {}),
+            "validated_threshold": prof.get("validated_threshold"),
+            "validation_report": prof.get("validation_report"),
+            "drift_streak": prof.get("drift_streak", 0),
             "available_groups": prof.get("available_groups", []),
             "updated_at": enrolled["updated_at"],
             "requirements": {
@@ -251,20 +244,31 @@ class CadenceEngine:
         prior_weights = {
             k: v["prior_weight"] for k, v in PROVISIONAL_FEATURE_GROUPS.items()
         }
+        sample_vectors = [e["vector"] for e in extracted][-24:]
+        sample_counts = [e["counts"] for e in extracted][-24:]
+        weight_learning = learn_personalized_weights(sample_vectors, sample_counts)
         habits = self._summarize_habits(medians, aggregate_counts)
 
         profile_payload = {
-            "version": 3,
+            "version": 4,
             "model_version": 1,
             "calibration_status": "PROVISIONAL",
+            "model_maturity": "provisional",
             "cross_session_count": 1,
             "medians": medians,
             "scales": scales,
             "counts": aggregate_counts,
+            "sample_vectors": sample_vectors,
+            "sample_counts": sample_counts,
             "habits": habits,
             "prior_weights": prior_weights,
+            "learned_weights": weight_learning["learned_weights"],
+            "feature_reliability": weight_learning["feature_reliability"],
             "effective_weights": effective_weights,
             "available_groups": sorted(avail_groups),
+            "validated_threshold": None,
+            "validation_report": None,
+            "drift_streak": 0,
             "stylometry_enabled": bool(stylometry_consented),
             "stylometry_profile": stylometry_profile,
             "previous_profile": None,
@@ -314,8 +318,34 @@ class CadenceEngine:
         if obs["counts"]["keyboard_events"] < MIN_PROBE_EVENTS:
             raise ValueError(f"Need at least {MIN_PROBE_EVENTS} key events for calibration update.")
 
+        synth = detect_synthetic_input_anomaly(key_events)
+        if synth["suspected"]:
+            raise ValueError(synth["reason"] or "Synthetic input rejected from profile calibration.")
+
         old_prof = dict(enrolled["profile"])
         prev_snapshot = {k: v for k, v in old_prof.items() if k != "previous_profile"}
+
+        # Anti-poisoning & drift guard: only high-confidence CONSISTENT sessions may adapt the baseline
+        probe_check = self.verify_session(user_sid=user_sid, key_events=key_events, mouse_events=mouse_events, style_text=style_text)
+        sim_val = probe_check.get("consistency_score")
+        drift_streak = int(old_prof.get("drift_streak", 0))
+        if probe_check.get("outcome") != "CONSISTENT" or (isinstance(sim_val, float) and sim_val < 0.68):
+            drift_streak += 1
+            maturity = "recalibration_required" if drift_streak >= 2 else "drift_suspected"
+            old_prof["drift_streak"] = drift_streak
+            old_prof["model_maturity"] = maturity
+            self.vault.save_cadence_enrollment(
+                user_sid=user_sid,
+                consented=True,
+                sample_count=enrolled["sample_count"],
+                keyboard_events_count=enrolled["keyboard_events_count"],
+                mouse_events_count=enrolled["mouse_events_count"],
+                profile_payload=old_prof,
+            )
+            raise ValueError(
+                f"Session did not meet high-confidence CONSISTENT criteria ({maturity}); baseline preserved without poisoning."
+            )
+        drift_streak = 0
 
         new_medians = dict(old_prof["medians"])
         new_scales = dict(old_prof["scales"])
@@ -342,6 +372,21 @@ class CadenceEngine:
 
         cross_sessions = int(old_prof.get("cross_session_count", 1)) + 1
         cal_status = "CALIBRATED" if cross_sessions >= CROSS_SESSION_CALIBRATION_TARGET else "PROVISIONAL"
+        sample_vectors = list(old_prof.get("sample_vectors", []))
+        sample_counts = list(old_prof.get("sample_counts", []))
+        sample_vectors.append(obs["vector"])
+        sample_counts.append(obs["counts"])
+        sample_vectors = sample_vectors[-24:]
+        sample_counts = sample_counts[-24:]
+        weight_learning = learn_personalized_weights(sample_vectors, sample_counts)
+
+        if old_prof.get("validated_threshold") is not None:
+            maturity = "validated"
+        elif cross_sessions >= CROSS_SESSION_CALIBRATION_TARGET:
+            maturity = "validation_pending"
+        else:
+            maturity = "calibration_in_progress"
+
         stylo_enabled = bool(old_prof.get("stylometry_enabled", False))
         stylo_profile = old_prof.get("stylometry_profile")
         if stylo_enabled and style_text and style_text.strip():
@@ -362,10 +407,16 @@ class CadenceEngine:
             **old_prof,
             "model_version": new_version,
             "calibration_status": cal_status,
+            "model_maturity": maturity,
+            "drift_streak": drift_streak,
             "cross_session_count": cross_sessions,
             "medians": new_medians,
             "scales": new_scales,
             "counts": old_counts,
+            "sample_vectors": sample_vectors,
+            "sample_counts": sample_counts,
+            "learned_weights": weight_learning["learned_weights"],
+            "feature_reliability": weight_learning["feature_reliability"],
             "habits": self._summarize_habits(new_medians, old_counts),
             "effective_weights": effective_weights,
             "available_groups": sorted(avail_groups),
@@ -383,6 +434,82 @@ class CadenceEngine:
         )
         return self.get_profile_status(user_sid)
 
+    def validate_profile_thresholds(
+        self,
+        *,
+        user_sid: str,
+        genuine_samples: list[dict[str, Any]],
+        impostor_samples: list[dict[str, Any]],
+        target_far: float = 0.01,
+    ) -> dict[str, Any]:
+        """Calibrate threshold & learn between-user feature separation on held-out partitions."""
+        enrolled = self.vault.load_cadence_enrollment(user_sid)
+        if not enrolled:
+            raise ValueError("Enroll a Cadence profile before running threshold validation.")
+
+        prof = dict(enrolled["profile"])
+        g_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in genuine_samples]
+        i_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in impostor_samples]
+
+        # Learn personalized weights incorporating between-user separation
+        weight_learning = learn_personalized_weights(
+            list(prof.get("sample_vectors", [])) + [e["vector"] for e in g_ext],
+            list(prof.get("sample_counts", [])) + [e["counts"] for e in g_ext],
+            impostor_vectors=[e["vector"] for e in i_ext],
+        )
+
+        verifier = MultiModelVerifier(prof.get("sample_vectors", []))
+        g_scores: list[float] = []
+        i_scores: list[float] = []
+        for e in g_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            g_scores.append(res["biometric_similarity"])
+
+        for e in i_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            i_scores.append(res["biometric_similarity"])
+
+        report = calibrate_thresholds_from_partitions(
+            genuine_scores=g_scores,
+            impostor_scores=i_scores,
+            target_far=target_far,
+        )
+        if report.get("valid"):
+            prof["learned_weights"] = weight_learning["learned_weights"]
+            prof["feature_reliability"] = weight_learning["feature_reliability"]
+            prof["validated_threshold"] = report["selected_threshold"]
+            prof["validation_report"] = report
+            prof["model_maturity"] = "validated"
+            self.vault.save_cadence_enrollment(
+                user_sid=user_sid,
+                consented=True,
+                sample_count=enrolled["sample_count"],
+                keyboard_events_count=enrolled["keyboard_events_count"],
+                mouse_events_count=enrolled["mouse_events_count"],
+                profile_payload=prof,
+            )
+        return report
+
     def rollback_profile(self, user_sid: str) -> dict[str, Any]:
         """Restore the previous calibrated profile version if available."""
         enrolled = self.vault.load_cadence_enrollment(user_sid)
@@ -398,6 +525,82 @@ class CadenceEngine:
             profile_payload=prev,
         )
         return self.get_profile_status(user_sid)
+
+    def validate_profile_thresholds(
+        self,
+        *,
+        user_sid: str,
+        genuine_samples: list[dict[str, Any]],
+        impostor_samples: list[dict[str, Any]],
+        target_far: float = 0.01,
+    ) -> dict[str, Any]:
+        """Calibrate threshold & learn between-user feature separation on held-out partitions."""
+        enrolled = self.vault.load_cadence_enrollment(user_sid)
+        if not enrolled:
+            raise ValueError("Enroll a Cadence profile before running threshold validation.")
+
+        prof = dict(enrolled["profile"])
+        g_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in genuine_samples]
+        i_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in impostor_samples]
+
+        # Learn personalized weights incorporating between-user separation
+        weight_learning = learn_personalized_weights(
+            list(prof.get("sample_vectors", [])) + [e["vector"] for e in g_ext],
+            list(prof.get("sample_counts", [])) + [e["counts"] for e in g_ext],
+            impostor_vectors=[e["vector"] for e in i_ext],
+        )
+
+        verifier = MultiModelVerifier(prof.get("sample_vectors", []))
+        g_scores: list[float] = []
+        i_scores: list[float] = []
+        for e in g_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            g_scores.append(res["biometric_similarity"])
+
+        for e in i_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            i_scores.append(res["biometric_similarity"])
+
+        report = calibrate_thresholds_from_partitions(
+            genuine_scores=g_scores,
+            impostor_scores=i_scores,
+            target_far=target_far,
+        )
+        if report.get("valid"):
+            prof["learned_weights"] = weight_learning["learned_weights"]
+            prof["feature_reliability"] = weight_learning["feature_reliability"]
+            prof["validated_threshold"] = report["selected_threshold"]
+            prof["validation_report"] = report
+            prof["model_maturity"] = "validated"
+            self.vault.save_cadence_enrollment(
+                user_sid=user_sid,
+                consented=True,
+                sample_count=enrolled["sample_count"],
+                keyboard_events_count=enrolled["keyboard_events_count"],
+                mouse_events_count=enrolled["mouse_events_count"],
+                profile_payload=prof,
+            )
+        return report
 
     def set_stylometry_consent(
         self,
@@ -437,6 +640,82 @@ class CadenceEngine:
             profile_payload=prof,
         )
         return self.get_profile_status(user_sid)
+
+    def validate_profile_thresholds(
+        self,
+        *,
+        user_sid: str,
+        genuine_samples: list[dict[str, Any]],
+        impostor_samples: list[dict[str, Any]],
+        target_far: float = 0.01,
+    ) -> dict[str, Any]:
+        """Calibrate threshold & learn between-user feature separation on held-out partitions."""
+        enrolled = self.vault.load_cadence_enrollment(user_sid)
+        if not enrolled:
+            raise ValueError("Enroll a Cadence profile before running threshold validation.")
+
+        prof = dict(enrolled["profile"])
+        g_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in genuine_samples]
+        i_ext = [extract_cadence_features(s.get("key_events") or [], s.get("mouse_events") or []) for s in impostor_samples]
+
+        # Learn personalized weights incorporating between-user separation
+        weight_learning = learn_personalized_weights(
+            list(prof.get("sample_vectors", [])) + [e["vector"] for e in g_ext],
+            list(prof.get("sample_counts", [])) + [e["counts"] for e in g_ext],
+            impostor_vectors=[e["vector"] for e in i_ext],
+        )
+
+        verifier = MultiModelVerifier(prof.get("sample_vectors", []))
+        g_scores: list[float] = []
+        i_scores: list[float] = []
+        for e in g_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            g_scores.append(res["biometric_similarity"])
+
+        for e in i_ext:
+            avail = _compute_group_availability(e["counts"], False)
+            res = verifier.score_probe(
+                probe_vec=e["vector"],
+                probe_counts=e["counts"],
+                probe_quality=e["quality"],
+                baseline_medians=prof["medians"],
+                baseline_scales=prof["scales"],
+                weights_map=weight_learning["learned_weights"],
+                available_groups=avail,
+                stylometry_enabled=False,
+            )
+            i_scores.append(res["biometric_similarity"])
+
+        report = calibrate_thresholds_from_partitions(
+            genuine_scores=g_scores,
+            impostor_scores=i_scores,
+            target_far=target_far,
+        )
+        if report.get("valid"):
+            prof["learned_weights"] = weight_learning["learned_weights"]
+            prof["feature_reliability"] = weight_learning["feature_reliability"]
+            prof["validated_threshold"] = report["selected_threshold"]
+            prof["validation_report"] = report
+            prof["model_maturity"] = "validated"
+            self.vault.save_cadence_enrollment(
+                user_sid=user_sid,
+                consented=True,
+                sample_count=enrolled["sample_count"],
+                keyboard_events_count=enrolled["keyboard_events_count"],
+                mouse_events_count=enrolled["mouse_events_count"],
+                profile_payload=prof,
+            )
+        return report
 
     def delete_linguistic_profile(self, user_sid: str) -> dict[str, Any]:
         return self.set_stylometry_consent(user_sid=user_sid, enabled=False)
@@ -502,59 +781,15 @@ class CadenceEngine:
         profile = enrolled["profile"]
         medians = profile["medians"]
         scales = profile["scales"]
-        base_counts = profile.get("counts", {})
-
-        deviations: list[dict[str, Any]] = []
-        weighted_z_sq_sum = 0.0
-        weight_total = 0.0
-
-        for feat, spec in _FEATURE_SPECS.items():
-            req_key = spec.get("requires")
-            if req_key:
-                if observed["counts"].get(req_key, 0) == 0 or base_counts.get(req_key, 0) == 0:
-                    continue
-            elif k_n == 0:
-                continue
-
-            obs_val = float(observed["vector"].get(feat, 0.0))
-            base_val = float(medians.get(feat, obs_val))
-            scale = max(float(scales.get(feat, spec["floor_scale"])), 1e-4)
-            z = abs(obs_val - base_val) / scale
-            capped_z = min(z, 8.0)
-            w = float(spec["weight"])
-            weighted_z_sq_sum += w * (capped_z * capped_z)
-            weight_total += w
-            deviations.append(
-                {
-                    "feature": feat,
-                    "label": spec["label"],
-                    "baseline": round(base_val, 3),
-                    "observed": round(obs_val, 3),
-                    "z_score": round(z, 2),
-                }
-            )
-
-        if weight_total <= 0.0:
-            return {
-                "status": "insufficient_data",
-                "enrolled": True,
-                "consistency_score": None,
-                "anomaly_score": None,
-                "confidence": "low",
-                "counts": observed["counts"],
-                "explanation": "No overlapping keyboard/mouse feature dimensions between baseline and session.",
-                "top_deviations": [],
-                "observed_habits": observed["habits"],
-                "policy_note": "Behavioral signal only; never triggers automatic lockout.",
-            }
-
-        rms_z = math.sqrt(weighted_z_sq_sum / weight_total)
-        timing_consistency = round(float(math.exp(-0.34 * max(0.0, rms_z - 0.25))), 3)
-        timing_consistency = max(0.0, min(1.0, timing_consistency))
+        weights_map = profile.get("learned_weights") or {k: float(s["weight"]) for k, s in _FEATURE_SPECS.items()}
+        avail_groups = _compute_group_availability(
+            observed["counts"],
+            bool(profile.get("stylometry_enabled") and profile.get("stylometry_profile") and style_text),
+        )
 
         # Optional Linguistic Stylometry fusion (capped at 8% prior, never overpowers timing)
         stylometry_res = None
-        final_consistency = timing_consistency
+        stylometry_sim: float | None = None
         if (
             profile.get("stylometry_enabled")
             and profile.get("stylometry_profile")
@@ -563,19 +798,39 @@ class CadenceEngine:
             probe_style = extract_stylometry_features(style_text)
             stylometry_res = compare_stylometry(profile["stylometry_profile"], probe_style)
             if stylometry_res.get("available") and isinstance(stylometry_res.get("similarity"), float):
-                final_consistency = round(
-                    0.92 * timing_consistency + 0.08 * stylometry_res["similarity"],
-                    3,
-                )
+                stylometry_sim = float(stylometry_res["similarity"])
 
+        verifier = MultiModelVerifier(profile.get("sample_vectors", []))
+        threshold = float(profile.get("validated_threshold") or 0.68)
+        ensemble_res = verifier.score_probe(
+            probe_vec=observed["vector"],
+            probe_counts=observed["counts"],
+            probe_quality=observed["quality"],
+            baseline_medians=medians,
+            baseline_scales=scales,
+            weights_map=weights_map,
+            available_groups=avail_groups,
+            stylometry_enabled=bool(stylometry_sim is not None),
+            stylometry_score=stylometry_sim,
+            threshold=threshold,
+        )
+
+        final_consistency = round(float(ensemble_res["biometric_similarity"]), 3)
+        timing_consistency = round(
+            float(ensemble_res["model_scores"].get("robust_mad", final_consistency)),
+            3,
+        )
         anomaly = round(1.0 - final_consistency, 3)
 
-        if final_consistency >= 0.72:
+        outcome = ensemble_res["outcome"]
+        if outcome == "CONSISTENT":
             status = "consistent"
             explanation = "Observed keystroke & mouse dynamics match the enrolled operator profile."
-        elif final_consistency >= 0.48:
+        elif outcome == "INCONCLUSIVE":
             status = "mild_drift"
-            explanation = "Moderate behavioral drift relative to baseline (fatigue, hardware change, or alternate posture possible)."
+            explanation = (
+                "Evidence is borderline or uncertain (fatigue, hardware change, or limited observations possible)."
+            )
         else:
             status = "anomalous_deviation"
             explanation = (
@@ -583,22 +838,33 @@ class CadenceEngine:
                 "re-authenticate independently rather than assuming compromise alone."
             )
 
-        deviations.sort(key=lambda d: d["z_score"], reverse=True)
-        top_devs = [d for d in deviations if d["z_score"] >= 1.2][:5]
+        top_devs = [d for d in ensemble_res["top_deviations"] if d["z_score"] >= 1.2][:8]
         coverage = (1 if k_n >= 25 else 0) + (1 if m_n >= 15 else 0)
         confidence = "high" if coverage == 2 and k_n >= 40 else ("medium" if k_n >= 20 else "low")
 
         return {
             "status": status,
+            "outcome": outcome,
             "enrolled": True,
             "calibration_status": profile.get("calibration_status", "PROVISIONAL"),
+            "model_maturity": profile.get("model_maturity", "provisional"),
             "consistency_score": final_consistency,
+            "biometric_similarity": final_consistency,
+            "evidence_sufficiency": ensemble_res["evidence_sufficiency"],
+            "model_uncertainty": ensemble_res["model_uncertainty"],
+            "family_scores": ensemble_res["family_scores"],
+            "model_scores": ensemble_res["model_scores"],
+            "effective_weights": ensemble_res["effective_weights"],
             "timing_consistency": timing_consistency,
             "stylometry_comparison": stylometry_res,
             "anomaly_score": anomaly,
-            "mean_robust_z": round(rms_z, 3),
+            "mean_robust_z": round(
+                sum(d["z_score"] for d in ensemble_res["top_deviations"]) / max(len(ensemble_res["top_deviations"]), 1),
+                3,
+            ),
             "confidence": confidence,
             "counts": observed["counts"],
+            "quality": observed["quality"],
             "explanation": explanation,
             "top_deviations": top_devs,
             "observed_habits": observed["habits"],

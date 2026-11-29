@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.cadence import CadenceEngine, CadenceTelemetryError
+from backend.cadence.experiments import run_ablation_and_security_suite
 from backend.cadence.lock import (
     CadenceLockService,
     ProtectedAppManager,
@@ -86,6 +87,12 @@ class ProtectAppBody(BaseModel):
     name: str = Field(min_length=1)
     exe_path: str = Field(min_length=1)
     requested_mode: str = "protected_launcher"
+
+
+class ValidateThresholdsBody(BaseModel):
+    genuine_samples: list[CadenceSampleBody] = Field(default_factory=list)
+    impostor_samples: list[CadenceSampleBody] = Field(default_factory=list)
+    target_far: float = Field(default=0.01, ge=0.0001, le=0.5)
 
 
 def build_cadence_router(hub: Hub) -> APIRouter:
@@ -362,5 +369,28 @@ def build_cadence_router(hub: Hub) -> APIRouter:
     def delete_app(app_id: str, x_genjutsu_session: str | None = Header(default=None)):
         _require_unlocked_if_enabled(x_genjutsu_session)
         return {"ok": apps.remove_app(app_id)}
+
+    @router.post("/api/cadence/validate")
+    def validate_thresholds(body: ValidateThresholdsBody, x_genjutsu_session: str | None = Header(default=None)):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        try:
+            return engine.validate_profile_thresholds(
+                user_sid=hub.identity.user_sid,
+                genuine_samples=[s.model_dump() for s in body.genuine_samples],
+                impostor_samples=[s.model_dump() for s in body.impostor_samples],
+                target_far=body.target_far,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @router.get("/api/cadence/evaluate")
+    def evaluate_cadence(x_genjutsu_session: str | None = Header(default=None)):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        return run_ablation_and_security_suite()
+
+    @router.get("/api/cadence/lock/audit")
+    def lock_audit(x_genjutsu_session: str | None = Header(default=None)):
+        _require_unlocked_if_enabled(x_genjutsu_session)
+        return {"entries": lock_svc.get_audit_log(hub.identity.user_sid)}
 
     return router
