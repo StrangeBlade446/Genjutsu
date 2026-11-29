@@ -35,6 +35,9 @@ const CadencePage = lazy(() =>
 const SentinelPage = lazy(() =>
   import("./pages/SentinelPage").then((m) => ({ default: m.SentinelPage }))
 );
+const MiragePage = lazy(() =>
+  import("./pages/MiragePage").then((m) => ({ default: m.MiragePage }))
+);
 const ShieldPage = lazy(() =>
   import("./pages/ShieldPage").then((m) => ({ default: m.ShieldPage }))
 );
@@ -328,6 +331,9 @@ const AppContent: React.FC = () => {
 
               {/* 5. Genjutsu Sentinel */}
               <Route path="/sentinel" element={<SentinelPage />} />
+
+              {/* 6. Genjutsu Mirage */}
+              <Route path="/mirage" element={<MiragePage />} />
 
               {/* 7. Genjutsu Shield */}
               <Route path="/shield" element={<ShieldPage />} />

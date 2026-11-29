@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   OctagonAlert,
+  Link2,
 } from "lucide-react";
 import { SystemStatus, updateSettings } from "../services/api";
 import { GenjutsuEyeLogo } from "./GenjutsuEyeLogo";
@@ -47,6 +48,7 @@ export const CORE_MODULE_ITEMS: NavItem[] = [
   { to: "/echo", label: "Genjutsu Echo", sub: "On-Screen & Call Audio", icon: AudioWaveform },
   { to: "/cadence", label: "Genjutsu Cadence", sub: "Keystroke & Mouse Habit", icon: Keyboard },
   { to: "/sentinel", label: "Genjutsu Sentinel", sub: "Windows Logons & Host", icon: Laptop },
+  { to: "/mirage", label: "Genjutsu Mirage", sub: "Phishing Link Analyzer", icon: Link2 },
   { to: "/shield", label: "Genjutsu Shield", sub: "Correlated Incidents", icon: ShieldCheck },
 ];
 

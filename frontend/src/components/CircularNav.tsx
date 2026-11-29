@@ -15,6 +15,7 @@ import {
   Settings as SettingsIcon,
   X,
   CircleDot,
+  Link2,
 } from "lucide-react";
 import { GenjutsuEyeLogo } from "./GenjutsuEyeLogo";
 
@@ -37,6 +38,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/echo", label: "Genjutsu Echo", sub: "On-Screen & Call Audio", icon: AudioWaveform },
   { to: "/cadence", label: "Genjutsu Cadence", sub: "Keystroke & Mouse Habit", icon: Keyboard },
   { to: "/sentinel", label: "Genjutsu Sentinel", sub: "Windows Logons & Host", icon: Laptop },
+  { to: "/mirage", label: "Genjutsu Mirage", sub: "Phishing Link Analyzer", icon: Link2 },
   { to: "/shield", label: "Genjutsu Shield", sub: "3-Domain Correlated Risk", icon: ShieldCheck },
   { to: "/vault", label: "Local Vault", sub: "DPAPI Storage & Reports", icon: Lock },
   { to: "/scope", label: "Monitoring Scope", sub: "Per-App Audio & Video", icon: SlidersHorizontal },

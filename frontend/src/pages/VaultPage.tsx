@@ -288,6 +288,7 @@ export const VaultPage: React.FC<VaultPageProps> = ({
                 <option value="echo">Echo</option>
                 <option value="cadence">Cadence</option>
                 <option value="sentinel">Sentinel</option>
+                <option value="mirage">Mirage</option>
                 <option value="shield">Shield</option>
               </select>
             </div>

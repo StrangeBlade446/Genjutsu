@@ -668,3 +668,111 @@ export async function muteShieldSource(sourceId: string, muted: boolean): Promis
   if (!res.ok) throw new Error("Failed to update source mute");
   return res.json();
 }
+
+// Mirage Phishing Link Investigation APIs
+export interface MirageIndicator {
+  signal: string;
+  severity: "low" | "medium" | "high" | string;
+  evidence: string;
+  explanation: string;
+}
+
+export interface MirageScenario {
+  id: string;
+  title: string;
+  category: string;
+  url: string;
+  synthetic_label: string;
+  summary: string;
+}
+
+export interface MirageReport {
+  mode: "static" | "simulator" | "live_isolated" | string;
+  verdict: string;
+  indicators: MirageIndicator[];
+  evidence_summary: string;
+  reputation_note?: string;
+  submitted_url?: string;
+  final_url?: string;
+  redirect_chain?: string[];
+  page_title?: string;
+  visible_text_excerpt?: string;
+  synthetic_label?: string;
+  scenario_id?: string;
+  scenario_title?: string;
+  record_id?: string;
+  static_analysis?: any;
+  dom_analysis?: any;
+  network_observations?: Array<{ type: string; url: string; status: string | number }>;
+  download_attempts?: Array<{ filename: string; mime?: string; blocked: boolean }>;
+  reputation?: { queried: boolean; opt_in: boolean; provider?: string | null; disclosure: string };
+}
+
+export async function fetchMirageCapabilities(): Promise<{
+  mode_a_simulator: boolean;
+  mode_b_live_isolated: { available: boolean; runtime: string | null; reason: string };
+  opt_in_reputation_supported: boolean;
+  batch_supported: boolean;
+}> {
+  const res = await fetch(`${API_BASE}/api/mirage/capabilities`);
+  if (!res.ok) throw new Error("Failed to fetch Mirage capabilities");
+  return res.json();
+}
+
+export async function fetchMirageScenarios(): Promise<MirageScenario[]> {
+  const res = await fetch(`${API_BASE}/api/mirage/scenarios`);
+  if (!res.ok) throw new Error("Failed to fetch Mirage scenarios");
+  const data = await res.json();
+  return data.scenarios || [];
+}
+
+export async function runMirageSimulation(
+  scenarioId: string,
+  publishToShield = false
+): Promise<MirageReport> {
+  const res = await fetch(`${API_BASE}/api/mirage/simulate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scenario_id: scenarioId, publish_to_shield: publishToShield }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to run Mirage simulation");
+  }
+  return res.json();
+}
+
+export async function analyzeMirageUrls(params: {
+  url?: string;
+  urls?: string[];
+  messageText?: string;
+  optInReputation?: boolean;
+  publishToShield?: boolean;
+}): Promise<{ primary: MirageReport; batch_results: MirageReport[]; count: number }> {
+  const res = await fetch(`${API_BASE}/api/mirage/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url: params.url,
+      urls: params.urls,
+      message_text: params.messageText,
+      opt_in_reputation: Boolean(params.optInReputation),
+      publish_to_shield: Boolean(params.publishToShield),
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || "Failed to analyze URL");
+  }
+  return res.json();
+}
+
+export async function saveMirageEvidence(report: MirageReport): Promise<{ ok: boolean; record_id: string }> {
+  const res = await fetch(`${API_BASE}/api/mirage/save-evidence`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ report }),
+  });
+  if (!res.ok) throw new Error("Failed to save Mirage evidence");
+  return res.json();
+}
