@@ -575,11 +575,10 @@ class ProtectedFolderManager:
         entry = idx[folder_id]
         orig = Path(entry["original_path"])
         if not locked:
-            # Toggling lock OFF from Genjutsu restores plaintext folder to original_path if missing
-            if not orig.exists():
-                self.unlock_folder_to(folder_id=folder_id, destination_dir=str(orig))
-                idx = self._load_index()
-                entry = idx[folder_id]
+            # Toggling lock OFF from Genjutsu always restores/decrypts vault contents to original_path
+            self.unlock_folder_to(folder_id=folder_id, destination_dir=str(orig))
+            idx = self._load_index()
+            entry = idx[folder_id]
             entry["locked"] = False
         else:
             # Toggling lock ON re-encrypts any updates and removes plaintext if True Lock is active

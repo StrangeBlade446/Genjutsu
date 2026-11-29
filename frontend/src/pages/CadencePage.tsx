@@ -218,6 +218,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
   const [resTypedText, setResTypedText] = useState("");
   const [resKeys, setResKeys] = useState<any[]>([]);
   const [resMouse, setResMouse] = useState<any[]>([]);
+  const [resError, setResError] = useState<string | null>(null);
   const resDownMap = useRef<Record<string, { downTs: number; key_class: string; is_shortcut: boolean }>>({});
   const resLastUpTs = useRef<number | null>(null);
 
@@ -1079,10 +1080,11 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                       const dest = restoreDest.trim() || f.original_path;
                       if (f.locked && profile?.enrolled) {
                         try {
-                          const ch = await issueCadenceChallenge(f.assurance_level || 2);
+                          const ch = await issueCadenceChallenge(1);
                           setResTypedText("");
                           setResKeys([]);
                           setResMouse([]);
+                          setResError(null);
                           setResourceChallenge({
                             kind: "folder",
                             id: f.folder_id,
@@ -1111,11 +1113,19 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                     type="button"
                     onClick={async () => {
                       setError(null);
+                      setFolderFeedback(null);
                       try {
-                        await toggleFolderLock(f.folder_id, !f.locked);
+                        const updated = await toggleFolderLock(f.folder_id, !f.locked);
+                        setFolderFeedback(
+                          updated.locked
+                            ? `Locked "${f.label}" into encrypted vault.`
+                            : `Unlocked "${f.label}" and restored plaintext files to ${updated.original_path}.`
+                        );
                         await refreshProfile();
                       } catch (e: any) {
-                        setError(e?.message);
+                        const msg = e?.message || "Failed to toggle folder lock.";
+                        setFolderFeedback(`Error: ${msg}`);
+                        setError(msg);
                       }
                     }}
                     className="gj-btn-secondary py-1 px-2 min-h-0 inline-flex items-center gap-1"
@@ -1245,6 +1255,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                             setResTypedText("");
                             setResKeys([]);
                             setResMouse([]);
+                            setResError(null);
                             setResourceChallenge({
                               kind: "app",
                               id: a.app_id,
@@ -1448,6 +1459,18 @@ export const CadencePage: React.FC<CadencePageProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Unlock Protected Resource"
+          onPointerMove={(e) => {
+            setResMouse((prev) => [
+              ...prev.slice(-60),
+              {
+                event_type: "move",
+                ts: Number(performance.now().toFixed(2)),
+                x: Math.round(e.clientX),
+                y: Math.round(e.clientY),
+                button_down: e.buttons > 0,
+              },
+            ]);
+          }}
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div className="gj-hud-panel max-w-xl w-full p-6 space-y-4 text-xs">
@@ -1466,7 +1489,39 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 Cancel
               </button>
             </div>
+            {resError && (
+              <div
+                role="alert"
+                className="gj-card p-3 border-[var(--gj-crimson-solid)] bg-[var(--gj-crimson-soft)] text-[var(--gj-crimson)] flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{resError}</span>
+              </div>
+            )}
             <div className="gj-card-muted p-3.5 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-mono text-[var(--gj-text-muted)]">
+                  Randomized Challenge
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setResError(null);
+                    try {
+                      const ch = await issueCadenceChallenge(1);
+                      setResTypedText("");
+                      setResKeys([]);
+                      setResourceChallenge((prev) => (prev ? { ...prev, challenge: ch } : null));
+                    } catch (e: any) {
+                      setResError(e?.message || "Failed to issue new paragraph.");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--gj-text-secondary)] hover:text-[var(--gj-text)] cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                  <span>New Paragraph</span>
+                </button>
+              </div>
               <p className="text-sm font-medium text-[var(--gj-text)] leading-relaxed select-none">
                 {resourceChallenge.challenge.paragraph}
               </p>
@@ -1480,7 +1535,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
               onChange={(e) => setResTypedText(e.target.value)}
               onPaste={(e) => {
                 e.preventDefault();
-                setError("Copy-paste is disabled during resource unlock.");
+                setResError("Copy-paste is disabled during resource unlock.");
               }}
               onKeyDown={(e) => {
                 if (e.repeat) return;
@@ -1528,6 +1583,7 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
+                  setResError(null);
                   try {
                     const payload = {
                       challenge_id: resourceChallenge.challenge.challenge_id,
@@ -1536,20 +1592,26 @@ export const CadencePage: React.FC<CadencePageProps> = ({
                       mouse_events: resMouse,
                     };
                     if (resourceChallenge.kind === "folder") {
-                      await unlockProtectedFolder(
+                      const out = await unlockProtectedFolder(
                         resourceChallenge.id,
                         resourceChallenge.dest || "",
                         payload
                       );
+                      setFolderFeedback(
+                        `Unlocked "${resourceChallenge.label}" (${out.restored_files} files restored to ${out.destination}).`
+                      );
                       setStatusMsg(`Folder "${resourceChallenge.label}" unlocked & decrypted.`);
                     } else {
                       await launchProtectedApp(resourceChallenge.id, payload);
+                      setAppFeedback(`Launched "${resourceChallenge.label}" after Cadence verification.`);
                       setStatusMsg(`Launched "${resourceChallenge.label}" after Cadence verification.`);
                     }
                     setResourceChallenge(null);
                     await refreshProfile();
                   } catch (e: any) {
-                    setError(e?.message || "Cadence verification failed.");
+                    const msg = e?.message || "Cadence verification failed.";
+                    setResError(msg);
+                    setError(msg);
                   } finally {
                     setBusy(false);
                   }
